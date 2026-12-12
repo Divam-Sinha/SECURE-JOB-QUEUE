@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useScroll, useSpring } from 'framer-motion';
 import {
   Activity,
+  ArrowDown,
   CheckCircle2,
   Clock,
   Inbox,
   Layers,
   LayoutGrid,
   RefreshCw,
-  Shield,
   ShieldAlert,
   Skull,
 } from 'lucide-react';
 import { fetchAllJobs, fetchDlqJobs, subscribeMetrics } from './api/client';
+import {
+  EXPO_OUT,
+  ScrollDirectionProvider,
+  ScrollPageSection,
+  SlideReveal,
+  StaggerGrid,
+  StaggerItem,
+} from './components/MotionPrimitives';
 import PipelineVisualizer from './components/PipelineVisualizer';
 import StatCard from './components/StatCard';
 import JobSubmitForm from './components/JobSubmitForm';
@@ -27,6 +36,19 @@ const EMPTY_METRICS = {
   timestamp: null,
 };
 
+const PAGES = [
+  { id: 'page-1', num: '01', label: 'Telemetry' },
+  { id: 'page-2', num: '02', label: 'Dispatch' },
+  { id: 'page-3', num: '03', label: 'Observability' },
+];
+
+function scrollToPage(pageId) {
+  const el = document.getElementById(pageId);
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
 export default function App() {
   const [metrics, setMetrics] = useState(EMPTY_METRICS);
   const [streamStatus, setStreamStatus] = useState('connecting');
@@ -34,12 +56,14 @@ export default function App() {
   const [reconnectAttempts, setReconnectAttempts] = useState(0);
   const streamControllerRef = useRef(null);
 
+  const [activePage, setActivePage] = useState('page-1');
+
   const [dlqJobs, setDlqJobs] = useState([]);
   const [sessionJobs, setSessionJobs] = useState([]);
   const [backendJobs, setBackendJobs] = useState(null);
 
   const [statusFilter, setStatusFilter] = useState('all');
-  const [rightTab, setRightTab] = useState('inspector'); // 'inspector' | 'workers' | 'security'
+  const [rightTab, setRightTab] = useState('inspector');
   const [stackRightPanels, setStackRightPanels] = useState(false);
 
   const [pulsedStages, setPulsedStages] = useState({});
@@ -48,6 +72,33 @@ export default function App() {
 
   const prevMetricsRef = useRef(EMPTY_METRICS);
   const completionHistoryRef = useRef([]);
+
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 28,
+    restDelta: 0.001,
+  });
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActivePage(entry.target.id);
+          }
+        }
+      },
+      { threshold: 0.45 }
+    );
+
+    for (const p of PAGES) {
+      const el = document.getElementById(p.id);
+      if (el) observer.observe(el);
+    }
+
+    return () => observer.disconnect();
+  }, []);
 
   const pulseStage = useCallback((stageId) => {
     setPulsedStages((prev) => ({ ...prev, [stageId]: true }));
@@ -102,7 +153,6 @@ export default function App() {
           pulseStage('workers');
         }
 
-        // Track rolling 60s completion throughput
         const completedDelta = Math.max(
           0,
           next.totals.completed - prev.totals.completed
@@ -148,7 +198,6 @@ export default function App() {
     [loadJobs, pulseStage]
   );
 
-  // Merge DLQ jobs with session/backend jobs for unified inspection
   const unifiedJobs = useMemo(() => {
     const map = new Map();
 
@@ -183,270 +232,425 @@ export default function App() {
   }, [backendJobs, sessionJobs, dlqJobs]);
 
   function handleKpiClick(filterId) {
-    setStatusFilter((prev) => (prev === filterId ? 'all' : filterId));
+    setStatusFilter(filterId);
     setRightTab('inspector');
+    scrollToPage('page-3');
   }
 
   return (
-    <div className="min-h-screen bg-[#050811] bg-engineering-grid text-slate-100">
-      <div className="pointer-events-none fixed inset-0 bg-radial-spotlight" />
+    <ScrollDirectionProvider>
+      <div className="min-h-screen bg-[#0D0D0F] bg-obsidian-grid text-zinc-100">
+        {/* Firescript-style 1px Architectural Segmented Top Bar */}
+        <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#0D0D0F]/90 backdrop-blur-xl">
+          <motion.div
+            style={{ scaleX }}
+            className="absolute top-0 right-0 left-0 h-[2px] origin-left bg-[#FF4D4D]"
+          />
 
-      {/* Sticky Top Navigation */}
-      <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-[#050811]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-500/40 bg-cyan-500/10 text-cyan-400">
-              <Shield className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="font-display text-lg font-bold tracking-tight text-white">
-                Secure Distributed Job Queue
-              </h1>
-              <p className="font-mono text-xs text-slate-400">
-                Node.js • Redis TLS • HMAC-SHA256 • Lua Sliding-Window
-              </p>
-            </div>
-          </div>
-
-          {/* Interactive SSE Status Pill with Tooltip & Manual Reconnect */}
-          <div className="group relative">
-            <button
-              type="button"
-              onClick={() => streamControllerRef.current?.reconnect()}
-              title="Click to manually reconnect SSE stream"
-              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono text-xs font-medium transition ${
-                streamStatus === 'connected'
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-              }`}
-            >
-              <span className="relative flex h-2 w-2">
-                <span
-                  className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
-                    streamStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-400'
-                  }`}
-                />
-                <span
-                  className={`relative inline-flex h-2 w-2 rounded-full ${
-                    streamStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-400'
-                  }`}
-                />
+          <div className="mx-auto flex max-w-7xl items-stretch justify-between">
+            {/* Brand Cell */}
+            <div className="flex items-center gap-3 border-r border-white/[0.08] px-6 py-3.5">
+              <div className="grid h-7 w-7 grid-cols-2 gap-1 rounded-md bg-[#FF4D4D]/15 p-1.5">
+                <span className="rounded-[2px] bg-[#FF4D4D]" />
+                <span className="rounded-[2px] bg-[#FF4D4D]/50" />
+                <span className="rounded-[2px] bg-[#FF4D4D]/50" />
+                <span className="rounded-[2px] bg-[#FF4D4D]" />
+              </div>
+              <span className="font-display text-base font-bold tracking-tight text-white">
+                SecureQueue
               </span>
-              <span>SSE {streamStatus}</span>
-              <RefreshCw className="h-3 w-3 opacity-75" />
-            </button>
+            </div>
 
-            <div
-              role="tooltip"
-              className="pointer-events-none absolute right-0 mt-2 w-64 rounded-xl border border-slate-700 bg-slate-950/95 p-3 font-mono text-xs text-slate-300 opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+            {/* Center 3-Page Switcher */}
+            <nav
+              aria-label="Dashboard pages"
+              className="hidden items-center gap-1 px-4 md:flex"
             >
-              <p className="flex justify-between">
-                <span className="text-slate-400">Last Heartbeat:</span>
-                <span className="tabular-nums text-white">
-                  {lastHeartbeat || 'Waiting…'}
+              {PAGES.map((page) => {
+                const isCurrent = activePage === page.id;
+                return (
+                  <button
+                    key={page.id}
+                    type="button"
+                    onClick={() => scrollToPage(page.id)}
+                    className={`relative rounded-lg px-3.5 py-1.5 font-mono text-xs font-medium transition ${
+                      isCurrent
+                        ? 'text-white'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {isCurrent && (
+                      <motion.span
+                        layoutId="activePagePill"
+                        transition={{ duration: 0.4, ease: EXPO_OUT }}
+                        className="absolute inset-0 rounded-lg border border-white/15 bg-white/[0.06]"
+                      />
+                    )}
+                    <span className="relative z-10">
+                      <span className="mr-1.5 text-[#FF4D4D]">{page.num}</span>
+                      {page.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Right Interactive SSE Status Cell */}
+            <div className="group relative flex items-center border-l border-white/[0.08] px-6 py-3.5">
+              <button
+                type="button"
+                onClick={() => streamControllerRef.current?.reconnect()}
+                title="Click to manually reconnect SSE stream"
+                className="inline-flex items-center gap-2 font-mono text-xs font-medium text-zinc-200 transition hover:text-white"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span
+                    className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                      streamStatus === 'connected' ? 'bg-emerald-400' : 'bg-[#FF4D4D]'
+                    }`}
+                  />
+                  <span
+                    className={`relative inline-flex h-2 w-2 rounded-full ${
+                      streamStatus === 'connected' ? 'bg-emerald-400' : 'bg-[#FF4D4D]'
+                    }`}
+                  />
                 </span>
-              </p>
-              <p className="mt-1 flex justify-between">
-                <span className="text-slate-400">Reconnect Attempts:</span>
-                <span className="tabular-nums text-white">{reconnectAttempts}</span>
-              </p>
-              <p className="mt-1.5 border-t border-slate-800 pt-1.5 text-cyan-400">
-                Click pill to force reconnect
-              </p>
+                <span>SSE {streamStatus}</span>
+                <RefreshCw className="h-3 w-3 text-zinc-400" />
+              </button>
+
+              <div
+                role="tooltip"
+                className="pointer-events-none absolute top-full right-4 mt-2 w-64 rounded-xl border border-white/[0.12] bg-[#131316] p-3 font-mono text-xs text-zinc-300 opacity-0 shadow-2xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+              >
+                <p className="flex justify-between">
+                  <span className="text-zinc-400">Last Heartbeat:</span>
+                  <span className="tabular-nums text-white">
+                    {lastHeartbeat || 'Waiting…'}
+                  </span>
+                </p>
+                <p className="mt-1 flex justify-between">
+                  <span className="text-zinc-400">Reconnects:</span>
+                  <span className="tabular-nums text-white">{reconnectAttempts}</span>
+                </p>
+                <p className="mt-1.5 border-t border-white/[0.08] pt-1.5 text-[#FF4D4D]">
+                  Click to force reconnect
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="relative mx-auto max-w-7xl space-y-6 px-6 py-6">
-        {/* Clickable State-Driven KPI Row */}
-        <div
-          aria-label="Queue status filters"
-          className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-6"
+        {/* Floating Right-Hand Page Rail */}
+        <aside
+          aria-label="Page scroll indicator"
+          className="fixed top-1/2 right-4 z-40 hidden -translate-y-1/2 flex-col items-center gap-3 xl:flex"
         >
-          <StatCard
-            label="Pending"
-            value={metrics.queues.pending}
-            subtext="jobs:pending"
-            accent="sky"
-            icon={Inbox}
-            isSelected={statusFilter === 'pending'}
-            onClick={() => handleKpiClick('pending')}
-          />
-          <StatCard
-            label="Processing"
-            value={metrics.queues.processing}
-            subtext="BLMOVE active"
-            accent="amber"
-            icon={Activity}
-            isSelected={statusFilter === 'processing'}
-            onClick={() => handleKpiClick('processing')}
-          />
-          <StatCard
-            label="Delayed"
-            value={metrics.queues.delayed}
-            subtext="ZSET scheduled"
-            accent="indigo"
-            icon={Clock}
-            isSelected={statusFilter === 'delayed'}
-            onClick={() => handleKpiClick('delayed')}
-          />
-          <StatCard
-            label="Completed"
-            value={metrics.totals.completed}
-            subtext={`${metrics.totals.retried} retried`}
-            accent="emerald"
-            icon={CheckCircle2}
-            isSelected={statusFilter === 'completed'}
-            onClick={() => handleKpiClick('completed')}
-          />
-          <StatCard
-            label="DLQ"
-            value={metrics.queues.dlq}
-            subtext={`${metrics.totals.failed} failed`}
-            accent="rose"
-            icon={Skull}
-            isSelected={statusFilter === 'dlq'}
-            onClick={() => handleKpiClick('dlq')}
-          />
-          <StatCard
-            label="Tampered"
-            value={metrics.totals.tampered}
-            subtext="HMAC rejected"
-            accent="rose"
-            icon={ShieldAlert}
-            isSelected={statusFilter === 'tampered'}
-            onClick={() => handleKpiClick('tampered')}
-          />
-        </div>
-
-        {/* Collapsible Live Pipeline Visualization */}
-        <PipelineVisualizer
-          pulsedStages={pulsedStages}
-          throughputPerMin={throughputPerMin}
-          rateLimitInfo={rateLimitInfo}
-        />
-
-        {/* 2-Column Desktop Control Plane */}
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left Column: Producer & Quick Tests */}
-          <div className="lg:col-span-5">
-            <JobSubmitForm
-              activeWorkers={metrics.workers.length}
-              onJobDispatched={handleJobDispatched}
-              onSecurityTrigger={() => pulseStage('security')}
-              onRateLimitUpdate={setRateLimitInfo}
-            />
-          </div>
-
-          {/* Right Column: Live Observability Workspace */}
-          <div className="space-y-4 lg:col-span-7">
-            {/* Workspace Tab Bar + Stacked/Tabbed Mode Toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-slate-900/65 p-2 backdrop-blur-md">
-              <div className="flex flex-wrap gap-1.5" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!stackRightPanels && rightTab === 'inspector'}
-                  onClick={() => {
-                    setStackRightPanels(false);
-                    setRightTab('inspector');
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
-                    !stackRightPanels && rightTab === 'inspector'
-                      ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-500/50'
-                      : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+          {PAGES.map((page) => {
+            const isCurrent = activePage === page.id;
+            return (
+              <button
+                key={page.id}
+                type="button"
+                onClick={() => scrollToPage(page.id)}
+                title={`${page.num} — ${page.label}`}
+                className="group flex items-center gap-2 focus:outline-none"
+              >
+                <span
+                  className={`font-mono text-xs transition-opacity ${
+                    isCurrent
+                      ? 'font-semibold text-white opacity-100'
+                      : 'text-zinc-400 opacity-0 group-hover:opacity-100'
                   }`}
                 >
-                  Job Inspector
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300">
-                    {unifiedJobs.length}
+                  {page.num}
+                </span>
+                <span
+                  className={`block rounded-full transition-all duration-300 ${
+                    isCurrent
+                      ? 'h-7 w-1.5 bg-[#FF4D4D]'
+                      : 'h-2 w-1.5 bg-zinc-700 group-hover:bg-zinc-400'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </aside>
+
+        <main>
+          {/* ==============================================================
+              PAGE 01: TELEMETRY & CRYPTOGRAPHIC PIPELINE
+          =============================================================== */}
+          <ScrollPageSection id="page-1" watermark="TELEMETRY">
+            <div className="space-y-7">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="inline-block rounded-full border border-white/[0.1] bg-[#131316] px-3 py-1 font-mono text-xs uppercase tracking-widest text-zinc-400">
+                    01 / 03 • Control Plane
                   </span>
-                </button>
+                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                    Zero-Trust Distributed Queue
+                  </h2>
+                  <p className="mt-1 text-sm text-zinc-400">
+                    HMAC-SHA256 signed payloads, Lua rate limiting, and atomic Redis BLMOVE workers.
+                  </p>
+                </div>
 
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={!stackRightPanels && rightTab === 'workers'}
-                  onClick={() => {
-                    setStackRightPanels(false);
-                    setRightTab('workers');
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
-                    !stackRightPanels && rightTab === 'workers'
-                      ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-500/50'
-                      : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                  }`}
+                  onClick={() => scrollToPage('page-2')}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-[#131316] px-4 py-2 font-mono text-xs text-zinc-200 transition hover:border-white/30 hover:text-white"
                 >
-                  Worker Pool
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300">
-                    {metrics.workers.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!stackRightPanels && rightTab === 'security'}
-                  onClick={() => {
-                    setStackRightPanels(false);
-                    setRightTab('security');
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
-                    !stackRightPanels && rightTab === 'security'
-                      ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-500/50'
-                      : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                  }`}
-                >
-                  Security Alerts
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300">
-                    {metrics.securityAlerts.length}
-                  </span>
+                  <span>02 Dispatch</span>
+                  <ArrowDown className="h-3.5 w-3.5 text-[#FF4D4D]" />
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setStackRightPanels((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 font-mono text-xs text-slate-300 hover:bg-slate-700"
+              <StaggerGrid
+                staggerDelay={0.055}
+                className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-6"
               >
-                {stackRightPanels ? (
-                  <>
-                    <LayoutGrid className="h-3.5 w-3.5" />
-                    Tabbed View
-                  </>
-                ) : (
-                  <>
-                    <Layers className="h-3.5 w-3.5" />
-                    Stack All
-                  </>
-                )}
-              </button>
+                <StaggerItem>
+                  <StatCard
+                    label="Pending"
+                    value={metrics.queues.pending}
+                    subtext="jobs:pending"
+                    accent="sky"
+                    icon={Inbox}
+                    isSelected={statusFilter === 'pending'}
+                    onClick={() => handleKpiClick('pending')}
+                  />
+                </StaggerItem>
+                <StaggerItem>
+                  <StatCard
+                    label="Processing"
+                    value={metrics.queues.processing}
+                    subtext="BLMOVE active"
+                    accent="amber"
+                    icon={Activity}
+                    isSelected={statusFilter === 'processing'}
+                    onClick={() => handleKpiClick('processing')}
+                  />
+                </StaggerItem>
+                <StaggerItem>
+                  <StatCard
+                    label="Delayed"
+                    value={metrics.queues.delayed}
+                    subtext="ZSET scheduled"
+                    accent="indigo"
+                    icon={Clock}
+                    isSelected={statusFilter === 'delayed'}
+                    onClick={() => handleKpiClick('delayed')}
+                  />
+                </StaggerItem>
+                <StaggerItem>
+                  <StatCard
+                    label="Completed"
+                    value={metrics.totals.completed}
+                    subtext={`${metrics.totals.retried} retried`}
+                    accent="emerald"
+                    icon={CheckCircle2}
+                    isSelected={statusFilter === 'completed'}
+                    onClick={() => handleKpiClick('completed')}
+                  />
+                </StaggerItem>
+                <StaggerItem>
+                  <StatCard
+                    label="DLQ"
+                    value={metrics.queues.dlq}
+                    subtext={`${metrics.totals.failed} failed`}
+                    accent="rose"
+                    icon={Skull}
+                    isSelected={statusFilter === 'dlq'}
+                    onClick={() => handleKpiClick('dlq')}
+                  />
+                </StaggerItem>
+                <StaggerItem>
+                  <StatCard
+                    label="Tampered"
+                    value={metrics.totals.tampered}
+                    subtext="HMAC rejected"
+                    accent="rose"
+                    icon={ShieldAlert}
+                    isSelected={statusFilter === 'tampered'}
+                    onClick={() => handleKpiClick('tampered')}
+                  />
+                </StaggerItem>
+              </StaggerGrid>
+
+              <SlideReveal delay={0.1}>
+                <PipelineVisualizer
+                  pulsedStages={pulsedStages}
+                  throughputPerMin={throughputPerMin}
+                  rateLimitInfo={rateLimitInfo}
+                />
+              </SlideReveal>
             </div>
+          </ScrollPageSection>
 
-            {(stackRightPanels || rightTab === 'inspector') && (
-              <JobInspector
-                jobs={unifiedJobs}
-                activeFilter={statusFilter}
-                onFilterChange={setStatusFilter}
-                onRefresh={loadJobs}
-                onRateLimitUpdate={setRateLimitInfo}
-              />
-            )}
+          {/* ==============================================================
+              PAGE 02: SIGNED JOB PRODUCER & CHAOS SIMULATOR
+          =============================================================== */}
+          <ScrollPageSection
+            id="page-2"
+            watermark="DISPATCH"
+            className="border-t border-white/[0.08]"
+          >
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="inline-block rounded-full border border-white/[0.1] bg-[#131316] px-3 py-1 font-mono text-xs uppercase tracking-widest text-zinc-400">
+                    02 / 03 • Producer &amp; Chaos
+                  </span>
+                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white">
+                    Sign &amp; Enqueue Workloads
+                  </h2>
+                </div>
 
-            {(stackRightPanels || rightTab === 'workers') && (
-              <WorkerPoolPanel workers={metrics.workers} />
-            )}
+                <button
+                  type="button"
+                  onClick={() => scrollToPage('page-3')}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-[#131316] px-4 py-2 font-mono text-xs text-zinc-200 transition hover:border-white/30 hover:text-white"
+                >
+                  <span>03 Observability</span>
+                  <ArrowDown className="h-3.5 w-3.5 text-[#FF4D4D]" />
+                </button>
+              </div>
 
-            {(stackRightPanels || rightTab === 'security') && (
-              <SecurityAlertsFeed
-                alerts={metrics.securityAlerts}
-                onTestTriggered={() => pulseStage('security')}
-              />
-            )}
-          </div>
-        </div>
-      </main>
-    </div>
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                <SlideReveal axis="x" distance={-24} className="lg:col-span-7">
+                  <JobSubmitForm
+                    activeWorkers={metrics.workers.length}
+                    onJobDispatched={handleJobDispatched}
+                    onSecurityTrigger={() => pulseStage('security')}
+                    onRateLimitUpdate={setRateLimitInfo}
+                  />
+                </SlideReveal>
+
+                <SlideReveal
+                  axis="x"
+                  distance={24}
+                  delay={0.08}
+                  className="space-y-4 lg:col-span-5"
+                >
+                  <WorkerPoolPanel workers={metrics.workers} />
+                  <SecurityAlertsFeed
+                    alerts={metrics.securityAlerts}
+                    onTestTriggered={() => pulseStage('security')}
+                  />
+                </SlideReveal>
+              </div>
+            </div>
+          </ScrollPageSection>
+
+          {/* ==============================================================
+              PAGE 03: JOB INSPECTOR, WORKERS & SECURITY FEED
+          =============================================================== */}
+          <ScrollPageSection
+            id="page-3"
+            watermark="INSPECTOR"
+            className="border-t border-white/[0.08]"
+          >
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="inline-block rounded-full border border-white/[0.1] bg-[#131316] px-3 py-1 font-mono text-xs uppercase tracking-widest text-zinc-400">
+                    03 / 03 • Live Observability
+                  </span>
+                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white">
+                    Inspector &amp; DLQ Recovery
+                  </h2>
+                </div>
+
+                <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#131316] p-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStackRightPanels(false);
+                      setRightTab('inspector');
+                    }}
+                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition ${
+                      !stackRightPanels && rightTab === 'inspector'
+                        ? 'bg-[#FF4D4D]/15 text-white ring-1 ring-[#FF4D4D]/60'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Inspector ({unifiedJobs.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStackRightPanels(false);
+                      setRightTab('workers');
+                    }}
+                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition ${
+                      !stackRightPanels && rightTab === 'workers'
+                        ? 'bg-[#FF4D4D]/15 text-white ring-1 ring-[#FF4D4D]/60'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Workers ({metrics.workers.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStackRightPanels(false);
+                      setRightTab('security');
+                    }}
+                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition ${
+                      !stackRightPanels && rightTab === 'security'
+                        ? 'bg-[#FF4D4D]/15 text-white ring-1 ring-[#FF4D4D]/60'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Security ({metrics.securityAlerts.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStackRightPanels((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#19191E] px-2.5 py-1.5 font-mono text-xs text-zinc-300 hover:bg-[#222228]"
+                  >
+                    {stackRightPanels ? (
+                      <>
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        Tabs
+                      </>
+                    ) : (
+                      <>
+                        <Layers className="h-3.5 w-3.5" />
+                        Stack All
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <SlideReveal className="space-y-5">
+                {(stackRightPanels || rightTab === 'inspector') && (
+                  <JobInspector
+                    jobs={unifiedJobs}
+                    activeFilter={statusFilter}
+                    onFilterChange={setStatusFilter}
+                    onRefresh={loadJobs}
+                    onRateLimitUpdate={setRateLimitInfo}
+                  />
+                )}
+
+                {(stackRightPanels || rightTab === 'workers') && (
+                  <WorkerPoolPanel workers={metrics.workers} />
+                )}
+
+                {(stackRightPanels || rightTab === 'security') && (
+                  <SecurityAlertsFeed
+                    alerts={metrics.securityAlerts}
+                    onTestTriggered={() => pulseStage('security')}
+                  />
+                )}
+              </SlideReveal>
+            </div>
+          </ScrollPageSection>
+        </main>
+      </div>
+    </ScrollDirectionProvider>
   );
 }

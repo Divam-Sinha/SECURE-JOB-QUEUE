@@ -1,28 +1,30 @@
+import { AnimatedCounter } from './MotionPrimitives';
+
 const ACTIVE_STYLES = {
   sky: {
-    card: 'border-sky-500/60 bg-sky-500/10 shadow-[0_0_24px_-6px_rgba(14,165,233,0.35)]',
-    badge: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+    card: 'border-white/25 bg-[#17171C]',
+    badge: 'border-white/20 bg-white/10 text-white',
     value: 'text-white',
   },
   amber: {
-    card: 'border-amber-500/60 bg-amber-500/10 shadow-[0_0_24px_-6px_rgba(245,158,11,0.35)]',
-    badge: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+    card: 'border-amber-400/50 bg-amber-500/[0.07]',
+    badge: 'border-amber-400/40 bg-amber-500/15 text-amber-300',
     value: 'text-white',
   },
   indigo: {
-    card: 'border-indigo-500/60 bg-indigo-500/10 shadow-[0_0_24px_-6px_rgba(99,102,241,0.35)]',
-    badge: 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300',
+    card: 'border-indigo-400/50 bg-indigo-500/[0.07]',
+    badge: 'border-indigo-400/40 bg-indigo-500/15 text-indigo-300',
     value: 'text-white',
   },
   emerald: {
-    card: 'border-emerald-500/50 bg-emerald-500/10 shadow-[0_0_24px_-6px_rgba(16,185,129,0.28)]',
-    badge: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+    card: 'border-emerald-400/45 bg-emerald-500/[0.06]',
+    badge: 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300',
     value: 'text-white',
   },
   rose: {
-    card: 'border-rose-500/75 bg-rose-500/15 shadow-[0_0_28px_-4px_rgba(244,63,94,0.45)]',
-    badge: 'border-rose-500/50 bg-rose-500/20 text-rose-300',
-    value: 'text-rose-100',
+    card: 'border-[#FF4D4D]/75 bg-[#FF4D4D]/12 shadow-[0_0_28px_-6px_rgba(255,77,77,0.4)]',
+    badge: 'border-[#FF4D4D]/50 bg-[#FF4D4D]/20 text-[#FF7A7A]',
+    value: 'text-white',
   },
 };
 
@@ -41,44 +43,44 @@ export default function StatCard({
 
   const cardSurface = isActive
     ? activeStyle.card
-    : 'border-slate-800 bg-slate-900/65 hover:border-slate-700';
+    : 'border-white/[0.08] bg-[#131316] hover:border-white/20';
 
   const badgeSurface = isActive
     ? activeStyle.badge
-    : 'border-slate-800 bg-slate-950/80 text-slate-400';
+    : 'border-white/[0.08] bg-[#0D0D0F] text-zinc-400';
 
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={isSelected}
-      className={`group w-full rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${cardSurface} ${
-        isSelected ? 'ring-2 ring-cyan-400/80 ring-offset-2 ring-offset-[#050811]' : ''
+      className={`group w-full rounded-xl border p-4 text-left transition-all duration-300 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D4D] ${cardSurface} ${
+        isSelected ? 'ring-1 ring-[#FF4D4D] ring-offset-2 ring-offset-[#0D0D0F]' : ''
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <span className="font-mono text-xs font-medium uppercase tracking-wider text-zinc-300">
           {label}
         </span>
         {Icon && (
-          <span className={`rounded-md border p-1.5 transition-colors ${badgeSurface}`}>
+          <span className={`rounded-lg border p-1.5 transition-colors ${badgeSurface}`}>
             <Icon className="h-3.5 w-3.5" />
           </span>
         )}
       </div>
 
       <p
-        className={`mt-2.5 font-display text-3xl font-bold tracking-tight tabular-nums ${
-          isActive ? activeStyle.value : 'text-slate-200'
+        className={`mt-3 font-display text-3xl font-bold tracking-tight tabular-nums ${
+          isActive ? activeStyle.value : 'text-zinc-200'
         }`}
       >
-        {numericValue.toLocaleString()}
+        <AnimatedCounter value={numericValue} />
       </p>
 
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="font-mono text-xs text-slate-400">{subtext}</span>
-        <span className="font-mono text-xs text-cyan-400 opacity-0 transition-opacity group-hover:opacity-100">
-          {isSelected ? 'Filtered' : 'Filter'}
+        <span className="font-mono text-xs text-zinc-400">{subtext}</span>
+        <span className="font-mono text-xs text-[#FF4D4D] opacity-0 transition-opacity group-hover:opacity-100">
+          {isSelected ? 'Active' : 'Inspect'}
         </span>
       </div>
     </button>

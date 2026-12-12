@@ -10,45 +10,43 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    scroll-snap-type: y proximity;
+    background-color: #0d0d0f;
+  }
+
+  section[id^="page-"] {
+    scroll-snap-align: start;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+    letter-spacing: -0.025em;
   }
 }
 
-/* Ambient anime.js-inspired engineering grid */
-.bg-engineering-grid {
-  background-size: 40px 40px;
+/* Subtle architectural grid inspired by editorial dark UIs */
+.bg-obsidian-grid {
+  background-color: #0d0d0f;
+  background-size: 64px 64px;
   background-image:
-    linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
 }
 
-.bg-radial-spotlight {
-  background: radial-gradient(
-    ellipse 75% 45% at 50% -10%,
-    rgba(14, 165, 233, 0.16),
-    rgba(99, 102, 241, 0.06) 45%,
-    transparent 75%
-  );
-}
-
-/* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #070b14;
+  background: #0d0d0f;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #27272a;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #3f3f46;
 }
