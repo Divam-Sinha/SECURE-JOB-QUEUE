@@ -100,7 +100,11 @@ export default function JobSubmitForm({
     let parsedData = {};
     try {
       parsedData = webhookDataText.trim() ? JSON.parse(webhookDataText) : {};
-      if (typeof parsedData !== 'object' || Array.isArray(parsedData) || parsedData === null) {
+      if (
+        typeof parsedData !== 'object' ||
+        Array.isArray(parsedData) ||
+        parsedData === null
+      ) {
         return { valid: false, error: 'Webhook JSON data must be an object' };
       }
     } catch {
@@ -202,7 +206,10 @@ export default function JobSubmitForm({
         ok: false,
         text: `${err.status ? `[HTTP ${err.status}] ` : ''}${err.message}`,
       });
-      if (onSecurityTrigger && (err.status === 401 || err.status === 403 || err.status === 429)) {
+      if (
+        onSecurityTrigger &&
+        (err.status === 401 || err.status === 403 || err.status === 429)
+      ) {
         onSecurityTrigger();
       }
     } finally {
@@ -328,26 +335,29 @@ export default function JobSubmitForm({
   }
 
   return (
-    <section className="rounded-2xl border border-white/[0.08] bg-[#131316] p-6">
+    <section className="rounded-2xl border border-[#b8f3c6]/[0.14] bg-[#0d231c]/90 p-6 backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-display text-lg font-semibold text-white">
+          <span className="font-mono text-xs uppercase tracking-widest text-[#b8f3c6]/80">
+            Signed Workload Producer
+          </span>
+          <h2 className="mt-0.5 font-display text-lg font-semibold text-white">
             Dispatch Signed Job
           </h2>
-          <p className="mt-0.5 text-xs text-zinc-400">
-            Zod-validated • Lua rate-limited • HMAC-SHA256 signed
-          </p>
         </div>
+        <span className="rounded-lg border border-[#b8f3c6]/[0.14] bg-[#081813] px-2.5 py-1 font-mono text-xs text-emerald-100/75">
+          Zod • Lua • HMAC-SHA256
+        </span>
       </div>
 
-      {/* Quick Tests Bar */}
-      <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#0D0D0F] p-3.5">
+      {/* Grouped Quick Tests (Immediate Execution) */}
+      <div className="mt-4 rounded-xl border border-[#b8f3c6]/[0.12] bg-[#081813]/95 p-3.5">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-wider text-zinc-300">
-            <Zap className="h-3.5 w-3.5 text-[#FF4D4D]" />
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-emerald-100/90">
+            <Zap className="h-3.5 w-3.5 text-[#b8f3c6]" />
             Quick Tests
           </span>
-          <span className="font-mono text-xs text-zinc-400">
+          <span className="font-mono text-xs text-emerald-100/60">
             Fires immediately
           </span>
         </div>
@@ -357,9 +367,9 @@ export default function JobSubmitForm({
             type="button"
             disabled={loading}
             onClick={() => runQuickScenario('delayed')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#16161B] px-2.5 py-1.5 font-mono text-xs text-zinc-200 transition hover:border-white/25 hover:bg-[#1E1E24] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#b8f3c6]/20 bg-[#122e25] px-2.5 py-1.5 font-mono text-xs text-emerald-50 transition hover:border-[#b8f3c6]/45 hover:bg-[#173a2f] disabled:opacity-50"
           >
-            <Clock className="h-3.5 w-3.5 text-indigo-400" />
+            <Clock className="h-3.5 w-3.5 text-teal-300" />
             +5s Delayed
           </button>
 
@@ -367,9 +377,9 @@ export default function JobSubmitForm({
             type="button"
             disabled={loading}
             onClick={() => runQuickScenario('fail')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#16161B] px-2.5 py-1.5 font-mono text-xs text-zinc-200 transition hover:border-white/25 hover:bg-[#1E1E24] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#b8f3c6]/20 bg-[#122e25] px-2.5 py-1.5 font-mono text-xs text-emerald-50 transition hover:border-[#b8f3c6]/45 hover:bg-[#173a2f] disabled:opacity-50"
           >
-            <Flame className="h-3.5 w-3.5 text-amber-400" />
+            <Flame className="h-3.5 w-3.5 text-amber-300" />
             Test Retry → DLQ
           </button>
 
@@ -377,9 +387,9 @@ export default function JobSubmitForm({
             type="button"
             disabled={loading}
             onClick={() => runQuickScenario('timeout')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#16161B] px-2.5 py-1.5 font-mono text-xs text-zinc-200 transition hover:border-white/25 hover:bg-[#1E1E24] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#b8f3c6]/20 bg-[#122e25] px-2.5 py-1.5 font-mono text-xs text-emerald-50 transition hover:border-[#b8f3c6]/45 hover:bg-[#173a2f] disabled:opacity-50"
           >
-            <TimerOff className="h-3.5 w-3.5 text-orange-400" />
+            <TimerOff className="h-3.5 w-3.5 text-orange-300" />
             Test Timeout
           </button>
 
@@ -387,7 +397,7 @@ export default function JobSubmitForm({
             type="button"
             disabled={loading}
             onClick={() => runQuickScenario('badKey')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#FF4D4D]/35 bg-[#FF4D4D]/10 px-2.5 py-1.5 font-mono text-xs text-[#FF8585] transition hover:bg-[#FF4D4D]/20 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-rose-500/15 px-2.5 py-1.5 font-mono text-xs text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-50"
           >
             <KeyRound className="h-3.5 w-3.5" />
             Test Bad Key
@@ -397,21 +407,21 @@ export default function JobSubmitForm({
             type="button"
             disabled={loading}
             onClick={handleBurstTest}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#16161B] px-2.5 py-1.5 font-mono text-xs text-zinc-200 transition hover:border-white/25 hover:bg-[#1E1E24] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#b8f3c6]/35 bg-[#b8f3c6]/10 px-2.5 py-1.5 font-mono text-xs font-medium text-[#b8f3c6] transition hover:bg-[#b8f3c6]/20 disabled:opacity-50"
           >
-            <Zap className="h-3.5 w-3.5 text-[#FF4D4D]" />
+            <Zap className="h-3.5 w-3.5" />
             Burst x10
           </button>
         </div>
       </div>
 
-      {/* Main Form */}
+      {/* Main Producer Form */}
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div>
             <label
               htmlFor="job-type"
-              className="block font-mono text-xs font-medium text-zinc-300"
+              className="block font-mono text-xs font-medium text-emerald-100/80"
             >
               Job Type
             </label>
@@ -419,7 +429,7 @@ export default function JobSubmitForm({
               id="job-type"
               value={type}
               onChange={(e) => setType(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-white/[0.1] bg-[#0D0D0F] px-3 py-2 font-mono text-xs text-white focus:border-[#FF4D4D] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#b8f3c6]/[0.16] bg-[#081813] px-3 py-2 font-mono text-xs text-white focus:border-[#b8f3c6] focus:outline-none"
             >
               <option value="email">email</option>
               <option value="webhook">webhook</option>
@@ -429,7 +439,7 @@ export default function JobSubmitForm({
           <div>
             <label
               htmlFor="job-delay"
-              className="block font-mono text-xs font-medium text-zinc-300"
+              className="block font-mono text-xs font-medium text-emerald-100/80"
             >
               Delay (ms)
             </label>
@@ -440,14 +450,14 @@ export default function JobSubmitForm({
               step="500"
               value={delayMs}
               onChange={(e) => setDelayMs(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-white/[0.1] bg-[#0D0D0F] px-3 py-2 font-mono text-xs text-white tabular-nums focus:border-[#FF4D4D] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#b8f3c6]/[0.16] bg-[#081813] px-3 py-2 font-mono text-xs text-white tabular-nums focus:border-[#b8f3c6] focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="job-retries"
-              className="block font-mono text-xs font-medium text-zinc-300"
+              className="block font-mono text-xs font-medium text-emerald-100/80"
             >
               Max Retries
             </label>
@@ -458,14 +468,14 @@ export default function JobSubmitForm({
               max="10"
               value={maxRetries}
               onChange={(e) => setMaxRetries(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-white/[0.1] bg-[#0D0D0F] px-3 py-2 font-mono text-xs text-white tabular-nums focus:border-[#FF4D4D] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#b8f3c6]/[0.16] bg-[#081813] px-3 py-2 font-mono text-xs text-white tabular-nums focus:border-[#b8f3c6] focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="job-timeout"
-              className="block font-mono text-xs font-medium text-zinc-300"
+              className="block font-mono text-xs font-medium text-emerald-100/80"
             >
               Timeout (ms)
             </label>
@@ -477,22 +487,22 @@ export default function JobSubmitForm({
               step="1000"
               value={timeoutMs}
               onChange={(e) => setTimeoutMs(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-white/[0.1] bg-[#0D0D0F] px-3 py-2 font-mono text-xs text-white tabular-nums focus:border-[#FF4D4D] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#b8f3c6]/[0.16] bg-[#081813] px-3 py-2 font-mono text-xs text-white tabular-nums focus:border-[#b8f3c6] focus:outline-none"
             />
           </div>
         </div>
 
         {type === 'email' ? (
           <div className="space-y-3">
-            {/* Firescript-inspired unified input + coral CTA bar */}
+            {/* Unified Endpoint + Mint Primary Action Bar */}
             <div>
               <label
                 htmlFor="email-to"
-                className="block font-mono text-xs font-medium text-zinc-300"
+                className="block font-mono text-xs font-medium text-emerald-100/80"
               >
                 Recipient Endpoint
               </label>
-              <div className="mt-1.5 flex flex-col gap-2 rounded-xl border border-white/[0.12] bg-[#0D0D0F] p-1.5 sm:flex-row sm:items-center">
+              <div className="mt-1.5 flex flex-col gap-2 rounded-xl border border-[#b8f3c6]/25 bg-[#081813] p-1.5 sm:flex-row sm:items-center">
                 <input
                   id="email-to"
                   type="email"
@@ -500,12 +510,12 @@ export default function JobSubmitForm({
                   value={to}
                   onChange={(e) => setTo(e.target.value)}
                   placeholder="user@example.com"
-                  className="w-full flex-1 bg-transparent px-3 py-1.5 text-sm text-white placeholder-zinc-500 focus:outline-none"
+                  className="w-full flex-1 bg-transparent px-3 py-1.5 text-sm text-white placeholder-emerald-200/40 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={loading || isOverByteCap || !builtJobResult.valid}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#FF4D4D] px-4 py-2 text-xs font-semibold text-white shadow-[0_0_24px_-4px_rgba(255,77,77,0.55)] transition hover:bg-[#FF6363] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#b8f3c6] px-4 py-2 font-mono text-xs font-semibold text-[#081813] shadow-[0_0_24px_-4px_rgba(184,243,198,0.5)] transition hover:bg-[#d2f9dc] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" />
                   {loading ? 'Signing…' : 'Enqueue Signed Job'}
@@ -516,7 +526,7 @@ export default function JobSubmitForm({
             <div>
               <label
                 htmlFor="email-subject"
-                className="block font-mono text-xs font-medium text-zinc-300"
+                className="block font-mono text-xs font-medium text-emerald-100/80"
               >
                 Subject
               </label>
@@ -526,7 +536,7 @@ export default function JobSubmitForm({
                 required
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-white/[0.1] bg-[#0D0D0F] px-3 py-2 text-sm text-white focus:border-[#FF4D4D] focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-[#b8f3c6]/[0.16] bg-[#081813] px-3 py-2 text-sm text-white focus:border-[#b8f3c6] focus:outline-none"
               />
             </div>
 
@@ -534,13 +544,15 @@ export default function JobSubmitForm({
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="email-body"
-                  className="font-mono text-xs font-medium text-zinc-300"
+                  className="font-mono text-xs font-medium text-emerald-100/80"
                 >
                   Payload Body
                 </label>
                 <span
                   className={`font-mono text-xs tabular-nums ${
-                    isOverByteCap ? 'font-semibold text-[#FF4D4D]' : 'text-zinc-400'
+                    isOverByteCap
+                      ? 'font-semibold text-rose-400'
+                      : 'text-emerald-100/65'
                   }`}
                 >
                   {byteCount.toLocaleString()} B / {MAX_BYTES.toLocaleString()} B
@@ -552,10 +564,10 @@ export default function JobSubmitForm({
                 required
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
-                className={`mt-1.5 w-full resize-y rounded-lg border bg-[#0D0D0F] px-3 py-2 text-sm text-white focus:outline-none ${
+                className={`mt-1.5 w-full resize-y rounded-lg border bg-[#081813] px-3 py-2 text-sm text-white focus:outline-none ${
                   isOverByteCap
-                    ? 'border-[#FF4D4D]'
-                    : 'border-white/[0.1] focus:border-[#FF4D4D]'
+                    ? 'border-rose-400'
+                    : 'border-[#b8f3c6]/[0.16] focus:border-[#b8f3c6]'
                 }`}
               />
             </div>
@@ -565,16 +577,16 @@ export default function JobSubmitForm({
             <div>
               <label
                 htmlFor="webhook-url"
-                className="block font-mono text-xs font-medium text-zinc-300"
+                className="block font-mono text-xs font-medium text-emerald-100/80"
               >
                 Webhook Endpoint
               </label>
-              <div className="mt-1.5 flex flex-col gap-2 rounded-xl border border-white/[0.12] bg-[#0D0D0F] p-1.5 sm:flex-row sm:items-center">
+              <div className="mt-1.5 flex flex-col gap-2 rounded-xl border border-[#b8f3c6]/25 bg-[#081813] p-1.5 sm:flex-row sm:items-center">
                 <select
                   aria-label="HTTP Method"
                   value={method}
                   onChange={(e) => setMethod(e.target.value)}
-                  className="rounded-lg border border-white/[0.08] bg-[#16161B] px-2.5 py-1.5 font-mono text-xs text-zinc-200 focus:outline-none"
+                  className="rounded-lg border border-[#b8f3c6]/[0.16] bg-[#122e25] px-2.5 py-1.5 font-mono text-xs text-emerald-50 focus:outline-none"
                 >
                   <option value="POST">POST</option>
                   <option value="PUT">PUT</option>
@@ -590,7 +602,7 @@ export default function JobSubmitForm({
                 <button
                   type="submit"
                   disabled={loading || isOverByteCap || !builtJobResult.valid}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#FF4D4D] px-4 py-2 text-xs font-semibold text-white shadow-[0_0_24px_-4px_rgba(255,77,77,0.55)] transition hover:bg-[#FF6363] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#b8f3c6] px-4 py-2 font-mono text-xs font-semibold text-[#081813] shadow-[0_0_24px_-4px_rgba(184,243,198,0.5)] transition hover:bg-[#d2f9dc] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" />
                   {loading ? 'Signing…' : 'Enqueue Signed Job'}
@@ -602,13 +614,15 @@ export default function JobSubmitForm({
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="webhook-data"
-                  className="font-mono text-xs font-medium text-zinc-300"
+                  className="font-mono text-xs font-medium text-emerald-100/80"
                 >
                   Payload JSON Data
                 </label>
                 <span
                   className={`font-mono text-xs tabular-nums ${
-                    isOverByteCap ? 'font-semibold text-[#FF4D4D]' : 'text-zinc-400'
+                    isOverByteCap
+                      ? 'font-semibold text-rose-400'
+                      : 'text-emerald-100/65'
                   }`}
                 >
                   {byteCount.toLocaleString()} B / {MAX_BYTES.toLocaleString()} B
@@ -619,28 +633,30 @@ export default function JobSubmitForm({
                 rows={3}
                 value={webhookDataText}
                 onChange={(e) => setWebhookDataText(e.target.value)}
-                className={`mt-1.5 w-full resize-y rounded-lg border bg-[#0D0D0F] px-3 py-2 font-mono text-xs text-white focus:outline-none ${
+                className={`mt-1.5 w-full resize-y rounded-lg border bg-[#081813] px-3 py-2 font-mono text-xs text-white focus:outline-none ${
                   isOverByteCap || !builtJobResult.valid
-                    ? 'border-[#FF4D4D]'
-                    : 'border-white/[0.1] focus:border-[#FF4D4D]'
+                    ? 'border-rose-400'
+                    : 'border-[#b8f3c6]/[0.16] focus:border-[#b8f3c6]'
                 }`}
               />
             </div>
           </div>
         )}
 
-        {/* Simulation Toggle Chips */}
+        {/* Simulation Toggle Chips + Zero-Worker Notice */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-zinc-400">Simulation:</span>
+            <span className="font-mono text-xs text-emerald-100/65">
+              Simulation:
+            </span>
             <button
               type="button"
               aria-pressed={simulateFailure}
               onClick={() => setSimulateFailure((prev) => !prev)}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs font-medium transition ${
                 simulateFailure
-                  ? 'border-amber-400/70 bg-amber-500/15 text-amber-200'
-                  : 'border-white/[0.1] bg-[#0D0D0F] text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                  ? 'border-amber-400/75 bg-amber-400/15 text-amber-200'
+                  : 'border-[#b8f3c6]/[0.16] bg-[#081813] text-emerald-100/70 hover:border-[#b8f3c6]/35 hover:text-white'
               }`}
             >
               <Flame className="h-3.5 w-3.5" />
@@ -653,8 +669,8 @@ export default function JobSubmitForm({
               onClick={() => setSimulateSlow((prev) => !prev)}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs font-medium transition ${
                 simulateSlow
-                  ? 'border-orange-400/70 bg-orange-500/15 text-orange-200'
-                  : 'border-white/[0.1] bg-[#0D0D0F] text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                  ? 'border-orange-400/75 bg-orange-400/15 text-orange-200'
+                  : 'border-[#b8f3c6]/[0.16] bg-[#081813] text-emerald-100/70 hover:border-[#b8f3c6]/35 hover:text-white'
               }`}
             >
               <TimerOff className="h-3.5 w-3.5" />
@@ -670,48 +686,53 @@ export default function JobSubmitForm({
           )}
         </div>
 
-        {/* Collapsible HMAC-SHA256 Signature Preview */}
-        <div className="rounded-xl border border-white/[0.08] bg-[#0D0D0F]">
+        {/* Collapsible HMAC-SHA256 Envelope Preview */}
+        <div className="rounded-xl border border-[#b8f3c6]/[0.12] bg-[#081813]/95">
           <button
             type="button"
             onClick={() => setShowSigPreview((prev) => !prev)}
             aria-expanded={showSigPreview}
-            className="flex w-full items-center justify-between px-3.5 py-2.5 text-left font-mono text-xs text-zinc-300 hover:text-white"
+            className="flex w-full items-center justify-between px-3.5 py-2.5 text-left font-mono text-xs text-emerald-100/85 hover:text-white"
           >
             <span className="inline-flex items-center gap-2">
-              <Lock className="h-3.5 w-3.5 text-[#FF4D4D]" />
+              <Lock className="h-3.5 w-3.5 text-[#b8f3c6]" />
               HMAC-SHA256 Envelope &amp; Signature Preview
             </span>
             {showSigPreview ? (
-              <ChevronUp className="h-4 w-4 text-zinc-400" />
+              <ChevronUp className="h-4 w-4 text-emerald-100/65" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-zinc-400" />
+              <ChevronDown className="h-4 w-4 text-emerald-100/65" />
             )}
           </button>
 
           {showSigPreview && (
-            <div className="space-y-2 border-t border-white/[0.08] px-3.5 py-3 font-mono text-xs">
+            <div className="space-y-2 border-t border-[#b8f3c6]/[0.12] px-3.5 py-3 font-mono text-xs">
               <div>
-                <span className="text-zinc-400">Canonical SHA-256 Digest:</span>
-                <p className="mt-0.5 break-all rounded bg-[#16161B] px-2 py-1 text-zinc-200">
+                <span className="text-emerald-100/65">
+                  Canonical SHA-256 Digest:
+                </span>
+                <p className="mt-0.5 break-all rounded bg-[#122e25] px-2 py-1 text-[#b8f3c6]">
                   {canonicalDigest || '—'}
                 </p>
               </div>
 
               {lastDispatchedMeta && (
                 <div>
-                  <span className="text-zinc-400">
+                  <span className="text-emerald-100/65">
                     Last Server-Signed Job ({lastDispatchedMeta.id.slice(0, 8)}…):
                   </span>
-                  <p className="mt-0.5 break-all rounded bg-[#16161B] px-2 py-1 text-emerald-300">
-                    Signed with server HMAC_SECRET • status: {lastDispatchedMeta.status}
+                  <p className="mt-0.5 break-all rounded bg-[#122e25] px-2 py-1 text-emerald-300">
+                    Signed with server HMAC_SECRET • status:{' '}
+                    {lastDispatchedMeta.status}
                   </p>
                 </div>
               )}
 
               <div>
-                <span className="text-zinc-400">Canonical Payload Preview:</span>
-                <pre className="mt-0.5 max-h-28 overflow-auto rounded bg-[#16161B] p-2 text-zinc-300">
+                <span className="text-emerald-100/65">
+                  Canonical Payload Preview:
+                </span>
+                <pre className="mt-0.5 max-h-28 overflow-auto rounded bg-[#122e25] p-2 text-emerald-50/90">
                   {builtJobResult.valid
                     ? JSON.stringify(canonicalize(builtJobResult.job), null, 2)
                     : builtJobResult.error}
@@ -725,8 +746,8 @@ export default function JobSubmitForm({
           <div
             className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-mono text-xs ${
               feedback.ok
-                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                : 'border-[#FF4D4D]/45 bg-[#FF4D4D]/12 text-[#FF8585]'
+                ? 'border-[#b8f3c6]/35 bg-[#b8f3c6]/10 text-[#b8f3c6]'
+                : 'border-rose-400/45 bg-rose-500/15 text-rose-200'
             }`}
           >
             {feedback.ok ? (

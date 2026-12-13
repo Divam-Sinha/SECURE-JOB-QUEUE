@@ -6,16 +6,21 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --polarity-dark-bg: #081813;
+  --polarity-dark-surface: #0d231c;
+  --polarity-dark-elevated: #122e25;
+  --polarity-mint: #b8f3c6;
+  --polarity-emerald: #34d399;
+  --polarity-border: rgba(184, 243, 198, 0.14);
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    scroll-snap-type: y proximity;
-    background-color: #0d0d0f;
-  }
-
-  section[id^="page-"] {
-    scroll-snap-align: start;
+    background-color: var(--polarity-dark-bg);
+    color: #ecfdf5;
   }
 
   h1, h2, h3, .font-display {
@@ -24,13 +29,17 @@
   }
 }
 
-/* Subtle architectural grid inspired by editorial dark UIs */
-.bg-obsidian-grid {
-  background-color: #0d0d0f;
+.bg-forest-grid-64 {
+  background-color: var(--polarity-dark-bg);
   background-size: 64px 64px;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    linear-gradient(to right, rgba(184, 243, 198, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(184, 243, 198, 0.055) 1px, transparent 1px);
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+  transform-style: preserve-3d;
 }
 
 ::-webkit-scrollbar {
@@ -39,14 +48,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #0d0d0f;
+  background: #081813;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: #1a3d32;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #275949;
 }

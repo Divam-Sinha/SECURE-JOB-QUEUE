@@ -8,15 +8,24 @@ import {
   Inbox,
   Layers,
   LayoutGrid,
+  Pause,
+  Play,
   RefreshCw,
   ShieldAlert,
   Skull,
 } from 'lucide-react';
-import { fetchAllJobs, fetchDlqJobs, subscribeMetrics } from './api/client';
+import {
+  fetchAllJobs,
+  fetchDlqJobs,
+  submitJob,
+  subscribeMetrics,
+} from './api/client';
 import {
   EXPO_OUT,
+  MaskedLineReveal,
+  OrbitalIrisSection,
+  ReactiveGridBackdrop,
   ScrollDirectionProvider,
-  ScrollPageSection,
   SlideReveal,
   StaggerGrid,
   StaggerItem,
@@ -37,9 +46,9 @@ const EMPTY_METRICS = {
 };
 
 const PAGES = [
-  { id: 'page-1', num: '01', label: 'Telemetry' },
-  { id: 'page-2', num: '02', label: 'Dispatch' },
-  { id: 'page-3', num: '03', label: 'Observability' },
+  { id: 'page-1', num: '01', code: 'TELEMETRY WIPE', label: 'Telemetry' },
+  { id: 'page-2', num: '02', code: 'PRODUCER GATE', label: 'Dispatch' },
+  { id: 'page-3', num: '03', code: 'OBSERVABILITY', label: 'Inspector' },
 ];
 
 function scrollToPage(pageId) {
@@ -57,6 +66,8 @@ export default function App() {
   const streamControllerRef = useRef(null);
 
   const [activePage, setActivePage] = useState('page-1');
+  const [autoPlay, setAutoPlay] = useState(false);
+  const [gridActivityCount, setGridActivityCount] = useState(0);
 
   const [dlqJobs, setDlqJobs] = useState([]);
   const [sessionJobs, setSessionJobs] = useState([]);
@@ -80,6 +91,9 @@ export default function App() {
     restDelta: 0.001,
   });
 
+  const currentPageMeta =
+    PAGES.find((p) => p.id === activePage) || PAGES[0];
+
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -89,7 +103,7 @@ export default function App() {
           }
         }
       },
-      { threshold: 0.45 }
+      { threshold: 0.4 }
     );
 
     for (const p of PAGES) {
@@ -102,9 +116,10 @@ export default function App() {
 
   const pulseStage = useCallback((stageId) => {
     setPulsedStages((prev) => ({ ...prev, [stageId]: true }));
+    setGridActivityCount((c) => c + 1);
     setTimeout(() => {
       setPulsedStages((prev) => ({ ...prev, [stageId]: false }));
-    }, 900);
+    }, 950);
   }, []);
 
   const loadJobs = useCallback(async () => {
@@ -198,6 +213,61 @@ export default function App() {
     [loadJobs, pulseStage]
   );
 
+  // HANDit-inspired Auto-Play Demo walkthrough across all 3 pages
+  useEffect(() => {
+    if (!autoPlay) return;
+
+    let stepIndex = Math.max(
+      0,
+      PAGES.findIndex((p) => p.id === activePage)
+    );
+
+    const interval = setInterval(async () => {
+      stepIndex = (stepIndex + 1) % PAGES.length;
+      const target = PAGES[stepIndex];
+      scrollToPage(target.id);
+
+      if (target.id === 'page-1') {
+        pulseStage('producer');
+        setTimeout(() => pulseStage('security'), 250);
+        setTimeout(() => pulseStage('redis'), 500);
+        setTimeout(() => pulseStage('workers'), 750);
+      } else if (target.id === 'page-2') {
+        try {
+          const res = await submitJob(
+            {
+              type: 'email',
+              payload: {
+                to: 'autoplay@example.com',
+                subject: 'Auto-Play Demo Signed Workload',
+                body: 'Dispatched automatically during kinetic showcase walkthrough.',
+              },
+              delayMs: 0,
+              maxRetries: 2,
+              timeoutMs: 5000,
+            },
+            { onRateLimitUpdate: setRateLimitInfo }
+          );
+          handleJobDispatched({
+            ...res.job,
+            payload: { demo: true },
+            createdAt: new Date().toISOString(),
+            attempts: 0,
+          });
+        } catch {
+          // If backend API is offline during demo, still pulse visual stages
+          pulseStage('producer');
+          pulseStage('redis');
+        }
+      } else if (target.id === 'page-3') {
+        loadJobs();
+        setGridActivityCount((c) => c + 1);
+      }
+    }, 5200);
+
+    return () => clearInterval(interval);
+  }, [autoPlay, activePage, handleJobDispatched, loadJobs, pulseStage]);
+
   const unifiedJobs = useMemo(() => {
     const map = new Map();
 
@@ -232,6 +302,7 @@ export default function App() {
   }, [backendJobs, sessionJobs, dlqJobs]);
 
   function handleKpiClick(filterId) {
+    setAutoPlay(false);
     setStatusFilter(filterId);
     setRightTab('inspector');
     scrollToPage('page-3');
@@ -239,104 +310,145 @@ export default function App() {
 
   return (
     <ScrollDirectionProvider>
-      <div className="min-h-screen bg-[#0D0D0F] bg-obsidian-grid text-zinc-100">
-        {/* Firescript-style 1px Architectural Segmented Top Bar */}
-        <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#0D0D0F]/90 backdrop-blur-xl">
+      <div className="relative min-h-screen text-[#ecfdf5]">
+        {/* Reactive 64px architectural forest grid */}
+        <ReactiveGridBackdrop activityCount={gridActivityCount} />
+
+        {/* HANDit-Inspired Frosted Forest Header */}
+        <header className="sticky top-0 z-50 border-b border-[#b8f3c6]/[0.14] bg-[#081813]/85 backdrop-blur-xl">
           <motion.div
             style={{ scaleX }}
-            className="absolute top-0 right-0 left-0 h-[2px] origin-left bg-[#FF4D4D]"
+            className="absolute top-0 right-0 left-0 h-[2px] origin-left bg-[#b8f3c6]"
           />
 
-          <div className="mx-auto flex max-w-7xl items-stretch justify-between">
-            {/* Brand Cell */}
-            <div className="flex items-center gap-3 border-r border-white/[0.08] px-6 py-3.5">
-              <div className="grid h-7 w-7 grid-cols-2 gap-1 rounded-md bg-[#FF4D4D]/15 p-1.5">
-                <span className="rounded-[2px] bg-[#FF4D4D]" />
-                <span className="rounded-[2px] bg-[#FF4D4D]/50" />
-                <span className="rounded-[2px] bg-[#FF4D4D]/50" />
-                <span className="rounded-[2px] bg-[#FF4D4D]" />
+          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-6">
+            {/* Left: 4-square mint mark + Brand */}
+            <div className="flex items-center gap-3">
+              <div className="grid h-7 w-7 grid-cols-2 gap-1 rounded-md border border-[#b8f3c6]/25 bg-[#0d231c] p-1.5">
+                <span className="rounded-[2px] bg-[#b8f3c6]" />
+                <span className="rounded-[2px] bg-[#b8f3c6]/45" />
+                <span className="rounded-[2px] bg-[#b8f3c6]/45" />
+                <span className="rounded-[2px] bg-[#b8f3c6]" />
               </div>
-              <span className="font-display text-base font-bold tracking-tight text-white">
-                SecureQueue
+              <span className="font-display text-lg font-bold tracking-tight text-white">
+                Secure<span className="text-[#b8f3c6]">Queue</span>
               </span>
             </div>
 
-            {/* Center 3-Page Switcher */}
-            <nav
-              aria-label="Dashboard pages"
-              className="hidden items-center gap-1 px-4 md:flex"
-            >
-              {PAGES.map((page) => {
-                const isCurrent = activePage === page.id;
-                return (
-                  <button
-                    key={page.id}
-                    type="button"
-                    onClick={() => scrollToPage(page.id)}
-                    className={`relative rounded-lg px-3.5 py-1.5 font-mono text-xs font-medium transition ${
-                      isCurrent
-                        ? 'text-white'
-                        : 'text-zinc-400 hover:text-zinc-200'
-                    }`}
-                  >
-                    {isCurrent && (
-                      <motion.span
-                        layoutId="activePagePill"
-                        transition={{ duration: 0.4, ease: EXPO_OUT }}
-                        className="absolute inset-0 rounded-lg border border-white/15 bg-white/[0.06]"
-                      />
-                    )}
-                    <span className="relative z-10">
-                      <span className="mr-1.5 text-[#FF4D4D]">{page.num}</span>
-                      {page.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </nav>
+            {/* Center: Stage Counter Badge + Direct Page Links */}
+            <div className="hidden items-center gap-3 lg:flex">
+              <div className="flex items-center gap-2.5">
+                <span className="rounded border border-[#b8f3c6]/35 bg-[#0d231c] px-2.5 py-1 font-mono text-xs font-semibold text-white tabular-nums">
+                  {currentPageMeta.num} / 03
+                </span>
+                <span className="font-mono text-xs tracking-widest text-[#b8f3c6]">
+                  {currentPageMeta.code}
+                </span>
+              </div>
 
-            {/* Right Interactive SSE Status Cell */}
-            <div className="group relative flex items-center border-l border-white/[0.08] px-6 py-3.5">
+              <span className="h-4 w-px bg-[#b8f3c6]/20" aria-hidden="true" />
+
+              <nav aria-label="Dashboard pages" className="flex items-center gap-1">
+                {PAGES.map((page) => {
+                  const isCurrent = activePage === page.id;
+                  return (
+                    <button
+                      key={page.id}
+                      type="button"
+                      onClick={() => {
+                        setAutoPlay(false);
+                        scrollToPage(page.id);
+                      }}
+                      className={`relative rounded-md px-2.5 py-1 font-mono text-xs transition ${
+                        isCurrent
+                          ? 'text-[#b8f3c6]'
+                          : 'text-emerald-100/60 hover:text-white'
+                      }`}
+                    >
+                      {isCurrent && (
+                        <motion.span
+                          layoutId="activePageTab"
+                          transition={{ duration: 0.35, ease: EXPO_OUT }}
+                          className="absolute inset-0 rounded-md border border-[#b8f3c6]/30 bg-[#b8f3c6]/10"
+                        />
+                      )}
+                      <span className="relative z-10">{page.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* Right: Interactive SSE Status + Mint Auto-Play Demo Pill */}
+            <div className="flex items-center gap-3">
+              <div className="group relative hidden sm:block">
+                <button
+                  type="button"
+                  onClick={() => streamControllerRef.current?.reconnect()}
+                  title="Click to manually reconnect SSE stream"
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-xs font-medium transition ${
+                    streamStatus === 'connected'
+                      ? 'border-[#b8f3c6]/30 bg-[#0d231c] text-[#b8f3c6] hover:border-[#b8f3c6]/60'
+                      : 'border-amber-400/45 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20'
+                  }`}
+                >
+                  <span className="relative flex h-2 w-2">
+                    <span
+                      className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                        streamStatus === 'connected' ? 'bg-[#b8f3c6]' : 'bg-amber-400'
+                      }`}
+                    />
+                    <span
+                      className={`relative inline-flex h-2 w-2 rounded-full ${
+                        streamStatus === 'connected' ? 'bg-[#b8f3c6]' : 'bg-amber-400'
+                      }`}
+                    />
+                  </span>
+                  <span>SSE {streamStatus}</span>
+                  <RefreshCw className="h-3 w-3 opacity-75" />
+                </button>
+
+                <div
+                  role="tooltip"
+                  className="pointer-events-none absolute top-full right-0 mt-2 w-64 rounded-xl border border-[#b8f3c6]/25 bg-[#081813]/95 p-3 font-mono text-xs text-emerald-100/85 opacity-0 shadow-2xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                >
+                  <p className="flex justify-between">
+                    <span className="text-emerald-100/60">Last Heartbeat:</span>
+                    <span className="tabular-nums text-white">
+                      {lastHeartbeat || 'Waiting…'}
+                    </span>
+                  </p>
+                  <p className="mt-1 flex justify-between">
+                    <span className="text-emerald-100/60">Reconnects:</span>
+                    <span className="tabular-nums text-white">{reconnectAttempts}</span>
+                  </p>
+                  <p className="mt-1.5 border-t border-[#b8f3c6]/15 pt-1.5 text-[#b8f3c6]">
+                    Click pill to force reconnect
+                  </p>
+                </div>
+              </div>
+
               <button
                 type="button"
-                onClick={() => streamControllerRef.current?.reconnect()}
-                title="Click to manually reconnect SSE stream"
-                className="inline-flex items-center gap-2 font-mono text-xs font-medium text-zinc-200 transition hover:text-white"
+                onClick={() => setAutoPlay((prev) => !prev)}
+                className={`inline-flex items-center gap-2 rounded-md px-3.5 py-2 font-mono text-xs font-semibold transition ${
+                  autoPlay
+                    ? 'bg-emerald-300 text-[#081813] shadow-[0_0_24px_-4px_rgba(184,243,198,0.7)]'
+                    : 'bg-[#b8f3c6] text-[#081813] hover:bg-[#d2f9dc]'
+                }`}
               >
-                <span className="relative flex h-2 w-2">
-                  <span
-                    className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
-                      streamStatus === 'connected' ? 'bg-emerald-400' : 'bg-[#FF4D4D]'
-                    }`}
-                  />
-                  <span
-                    className={`relative inline-flex h-2 w-2 rounded-full ${
-                      streamStatus === 'connected' ? 'bg-emerald-400' : 'bg-[#FF4D4D]'
-                    }`}
-                  />
-                </span>
-                <span>SSE {streamStatus}</span>
-                <RefreshCw className="h-3 w-3 text-zinc-400" />
+                {autoPlay ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5 fill-current" />
+                    <span>Stop Demo</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>Auto-Play Demo</span>
+                  </>
+                )}
               </button>
-
-              <div
-                role="tooltip"
-                className="pointer-events-none absolute top-full right-4 mt-2 w-64 rounded-xl border border-white/[0.12] bg-[#131316] p-3 font-mono text-xs text-zinc-300 opacity-0 shadow-2xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-              >
-                <p className="flex justify-between">
-                  <span className="text-zinc-400">Last Heartbeat:</span>
-                  <span className="tabular-nums text-white">
-                    {lastHeartbeat || 'Waiting…'}
-                  </span>
-                </p>
-                <p className="mt-1 flex justify-between">
-                  <span className="text-zinc-400">Reconnects:</span>
-                  <span className="tabular-nums text-white">{reconnectAttempts}</span>
-                </p>
-                <p className="mt-1.5 border-t border-white/[0.08] pt-1.5 text-[#FF4D4D]">
-                  Click to force reconnect
-                </p>
-              </div>
             </div>
           </div>
         </header>
@@ -352,15 +464,18 @@ export default function App() {
               <button
                 key={page.id}
                 type="button"
-                onClick={() => scrollToPage(page.id)}
+                onClick={() => {
+                  setAutoPlay(false);
+                  scrollToPage(page.id);
+                }}
                 title={`${page.num} — ${page.label}`}
                 className="group flex items-center gap-2 focus:outline-none"
               >
                 <span
                   className={`font-mono text-xs transition-opacity ${
                     isCurrent
-                      ? 'font-semibold text-white opacity-100'
-                      : 'text-zinc-400 opacity-0 group-hover:opacity-100'
+                      ? 'font-semibold text-[#b8f3c6] opacity-100'
+                      : 'text-emerald-100/50 opacity-0 group-hover:opacity-100'
                   }`}
                 >
                   {page.num}
@@ -368,8 +483,8 @@ export default function App() {
                 <span
                   className={`block rounded-full transition-all duration-300 ${
                     isCurrent
-                      ? 'h-7 w-1.5 bg-[#FF4D4D]'
-                      : 'h-2 w-1.5 bg-zinc-700 group-hover:bg-zinc-400'
+                      ? 'h-7 w-1.5 bg-[#b8f3c6] shadow-[0_0_12px_rgba(184,243,198,0.8)]'
+                      : 'h-2 w-1.5 bg-[#b8f3c6]/25 group-hover:bg-[#b8f3c6]/60'
                   }`}
                 />
               </button>
@@ -377,32 +492,47 @@ export default function App() {
           })}
         </aside>
 
-        <main>
+        <main className="relative z-10">
           {/* ==============================================================
-              PAGE 01: TELEMETRY & CRYPTOGRAPHIC PIPELINE
+              PAGE 01: FULL-BLEED TELEMETRY & SINE-WAVE PIPELINE (max-w-7xl)
           =============================================================== */}
-          <ScrollPageSection id="page-1" watermark="TELEMETRY">
+          <OrbitalIrisSection
+            id="page-1"
+            watermark="TELEMETRY"
+            containerClass="max-w-7xl"
+            isFirst
+          >
             <div className="space-y-7">
-              <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <span className="inline-block rounded-full border border-white/[0.1] bg-[#131316] px-3 py-1 font-mono text-xs uppercase tracking-widest text-zinc-400">
-                    01 / 03 • Control Plane
-                  </span>
-                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                    Zero-Trust Distributed Queue
-                  </h2>
-                  <p className="mt-1 text-sm text-zinc-400">
-                    HMAC-SHA256 signed payloads, Lua rate limiting, and atomic Redis BLMOVE workers.
-                  </p>
+                  <MaskedLineReveal>
+                    <span className="inline-block rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-3 py-1 font-mono text-xs uppercase tracking-widest text-[#b8f3c6]">
+                      01 / 03 • Control Plane Telemetry
+                    </span>
+                  </MaskedLineReveal>
+
+                  <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-5xl">
+                    <MaskedLineReveal
+                      lines={['Zero-Trust', 'Distributed Job Queue']}
+                      delay={0.05}
+                    />
+                  </h1>
+
+                  <SlideReveal delay={0.16}>
+                    <p className="mt-2 max-w-xl text-sm text-emerald-100/75">
+                      HMAC-SHA256 signed envelopes, atomic Lua sliding-window rate
+                      limiting, and concurrent Redis BLMOVE workers.
+                    </p>
+                  </SlideReveal>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => scrollToPage('page-2')}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-[#131316] px-4 py-2 font-mono text-xs text-zinc-200 transition hover:border-white/30 hover:text-white"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-4 py-2 font-mono text-xs text-[#b8f3c6] transition hover:border-[#b8f3c6]/60 hover:bg-[#122e25]"
                 >
                   <span>02 Dispatch</span>
-                  <ArrowDown className="h-3.5 w-3.5 text-[#FF4D4D]" />
+                  <ArrowDown className="h-3.5 w-3.5" />
                 </button>
               </div>
 
@@ -486,34 +616,40 @@ export default function App() {
                 />
               </SlideReveal>
             </div>
-          </ScrollPageSection>
+          </OrbitalIrisSection>
 
           {/* ==============================================================
-              PAGE 02: SIGNED JOB PRODUCER & CHAOS SIMULATOR
+              PAGE 02: 2-COLUMN SIGNED PRODUCER & LIVE FEEDBACK (max-w-6xl)
           =============================================================== */}
-          <ScrollPageSection
+          <OrbitalIrisSection
             id="page-2"
             watermark="DISPATCH"
-            className="border-t border-white/[0.08]"
+            containerClass="max-w-6xl"
           >
-            <div className="space-y-6">
+            <div className="space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <span className="inline-block rounded-full border border-white/[0.1] bg-[#131316] px-3 py-1 font-mono text-xs uppercase tracking-widest text-zinc-400">
-                    02 / 03 • Producer &amp; Chaos
-                  </span>
-                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white">
-                    Sign &amp; Enqueue Workloads
+                  <MaskedLineReveal>
+                    <span className="inline-block rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-3 py-1 font-mono text-xs uppercase tracking-widest text-[#b8f3c6]">
+                      02 / 03 • Producer &amp; Chaos Simulation
+                    </span>
+                  </MaskedLineReveal>
+
+                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                    <MaskedLineReveal
+                      lines={['Sign & Enqueue Workloads']}
+                      delay={0.05}
+                    />
                   </h2>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => scrollToPage('page-3')}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-[#131316] px-4 py-2 font-mono text-xs text-zinc-200 transition hover:border-white/30 hover:text-white"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-4 py-2 font-mono text-xs text-[#b8f3c6] transition hover:border-[#b8f3c6]/60 hover:bg-[#122e25]"
                 >
-                  <span>03 Observability</span>
-                  <ArrowDown className="h-3.5 w-3.5 text-[#FF4D4D]" />
+                  <span>03 Inspector</span>
+                  <ArrowDown className="h-3.5 w-3.5" />
                 </button>
               </div>
 
@@ -541,38 +677,45 @@ export default function App() {
                 </SlideReveal>
               </div>
             </div>
-          </ScrollPageSection>
+          </OrbitalIrisSection>
 
           {/* ==============================================================
-              PAGE 03: JOB INSPECTOR, WORKERS & SECURITY FEED
+              PAGE 03: JOB INSPECTOR & DLQ RECOVERY (max-w-6xl)
           =============================================================== */}
-          <ScrollPageSection
+          <OrbitalIrisSection
             id="page-3"
             watermark="INSPECTOR"
-            className="border-t border-white/[0.08]"
+            containerClass="max-w-6xl"
+            isLast
           >
-            <div className="space-y-6">
+            <div className="space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <span className="inline-block rounded-full border border-white/[0.1] bg-[#131316] px-3 py-1 font-mono text-xs uppercase tracking-widest text-zinc-400">
-                    03 / 03 • Live Observability
-                  </span>
-                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white">
-                    Inspector &amp; DLQ Recovery
+                  <MaskedLineReveal>
+                    <span className="inline-block rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-3 py-1 font-mono text-xs uppercase tracking-widest text-[#b8f3c6]">
+                      03 / 03 • Live Observability &amp; DLQ Recovery
+                    </span>
+                  </MaskedLineReveal>
+
+                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                    <MaskedLineReveal
+                      lines={['Inspector & Quarantine Replay']}
+                      delay={0.05}
+                    />
                   </h2>
                 </div>
 
-                <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#131316] p-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#b8f3c6]/[0.14] bg-[#0d231c] p-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       setStackRightPanels(false);
                       setRightTab('inspector');
                     }}
-                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition ${
+                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
                       !stackRightPanels && rightTab === 'inspector'
-                        ? 'bg-[#FF4D4D]/15 text-white ring-1 ring-[#FF4D4D]/60'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-[#b8f3c6]/15 text-[#b8f3c6] ring-1 ring-[#b8f3c6]/50'
+                        : 'text-emerald-100/65 hover:text-white'
                     }`}
                   >
                     Inspector ({unifiedJobs.length})
@@ -583,10 +726,10 @@ export default function App() {
                       setStackRightPanels(false);
                       setRightTab('workers');
                     }}
-                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition ${
+                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
                       !stackRightPanels && rightTab === 'workers'
-                        ? 'bg-[#FF4D4D]/15 text-white ring-1 ring-[#FF4D4D]/60'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-[#b8f3c6]/15 text-[#b8f3c6] ring-1 ring-[#b8f3c6]/50'
+                        : 'text-emerald-100/65 hover:text-white'
                     }`}
                   >
                     Workers ({metrics.workers.length})
@@ -597,10 +740,10 @@ export default function App() {
                       setStackRightPanels(false);
                       setRightTab('security');
                     }}
-                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition ${
+                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
                       !stackRightPanels && rightTab === 'security'
-                        ? 'bg-[#FF4D4D]/15 text-white ring-1 ring-[#FF4D4D]/60'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/50'
+                        : 'text-emerald-100/65 hover:text-white'
                     }`}
                   >
                     Security ({metrics.securityAlerts.length})
@@ -608,7 +751,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setStackRightPanels((prev) => !prev)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#19191E] px-2.5 py-1.5 font-mono text-xs text-zinc-300 hover:bg-[#222228]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#b8f3c6]/20 bg-[#122e25] px-2.5 py-1.5 font-mono text-xs text-[#b8f3c6] hover:bg-[#183b30]"
                   >
                     {stackRightPanels ? (
                       <>
@@ -648,7 +791,7 @@ export default function App() {
                 )}
               </SlideReveal>
             </div>
-          </ScrollPageSection>
+          </OrbitalIrisSection>
         </main>
       </div>
     </ScrollDirectionProvider>

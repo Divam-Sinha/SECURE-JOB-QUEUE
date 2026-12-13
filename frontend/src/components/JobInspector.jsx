@@ -19,12 +19,12 @@ const STATUS_FILTERS = [
 ];
 
 const STATUS_BADGE = {
-  pending: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
-  processing: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-  delayed: 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300',
-  completed: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
-  dlq: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
-  tampered: 'border-rose-500/60 bg-rose-500/25 text-rose-200',
+  pending: 'border-[#b8f3c6]/35 bg-[#b8f3c6]/10 text-[#b8f3c6]',
+  processing: 'border-amber-400/45 bg-amber-400/15 text-amber-200',
+  delayed: 'border-teal-300/45 bg-teal-400/15 text-teal-200',
+  completed: 'border-emerald-400/45 bg-emerald-400/15 text-emerald-200',
+  dlq: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
+  tampered: 'border-rose-400/75 bg-rose-500/25 text-rose-100',
 };
 
 export default function JobInspector({
@@ -55,14 +55,17 @@ export default function JobInspector({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-800/90 bg-slate-900/65 p-5 backdrop-blur-md">
+    <section className="rounded-2xl border border-[#b8f3c6]/[0.14] bg-[#0d231c]/90 p-5 backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold text-white">
+          <span className="font-mono text-xs uppercase tracking-widest text-[#b8f3c6]/80">
+            Live Ledger &amp; Quarantine
+          </span>
+          <h2 className="mt-0.5 font-display text-base font-semibold text-white">
             Job Inspector
           </h2>
-          <p className="text-xs text-slate-400">
-            Click any row to inspect JSON payload &amp; retry history, or replay DLQ jobs
+          <p className="text-xs text-emerald-100/65">
+            Expand any row for JSON envelope &amp; retry history, or replay DLQ jobs
           </p>
         </div>
 
@@ -71,7 +74,7 @@ export default function JobInspector({
             <button
               type="button"
               onClick={() => onFilterChange('all')}
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1.5 font-mono text-xs font-medium text-cyan-200 hover:bg-cyan-500/25"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#b8f3c6]/45 bg-[#b8f3c6]/15 px-2.5 py-1.5 font-mono text-xs font-medium text-[#b8f3c6] hover:bg-[#b8f3c6]/25"
             >
               Filter: {activeFilter.toUpperCase()}
               <X className="h-3.5 w-3.5" />
@@ -81,7 +84,7 @@ export default function JobInspector({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-3 py-1.5 font-mono text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#b8f3c6]/20 bg-[#122e25] px-3 py-1.5 font-mono text-xs font-medium text-[#b8f3c6] transition hover:border-[#b8f3c6]/45 hover:bg-[#183b30]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -105,12 +108,12 @@ export default function JobInspector({
               onClick={() => onFilterChange(f.id)}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-medium transition tabular-nums ${
                 isCurrent
-                  ? 'border-cyan-400 bg-cyan-500/15 text-cyan-200'
-                  : 'border-slate-800 bg-slate-950/75 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  ? 'border-[#b8f3c6]/70 bg-[#b8f3c6]/15 text-[#b8f3c6]'
+                  : 'border-[#b8f3c6]/[0.12] bg-[#081813] text-emerald-100/70 hover:border-[#b8f3c6]/30 hover:text-white'
               }`}
             >
               <span>{f.label}</span>
-              <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-xs text-slate-300">
+              <span className="rounded bg-[#122e25] px-1.5 py-0.5 text-xs text-emerald-100/85">
                 {count}
               </span>
             </button>
@@ -119,15 +122,16 @@ export default function JobInspector({
       </div>
 
       {filteredJobs.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-slate-700/80 p-8 text-center text-xs text-slate-400">
-          No jobs matching <strong className="text-slate-200">{activeFilter.toUpperCase()}</strong>.
-          Dispatch a job from the left panel or clear the filter.
+        <div className="mt-4 rounded-xl border border-dashed border-[#b8f3c6]/20 p-8 text-center text-xs text-emerald-100/65">
+          No jobs matching{' '}
+          <strong className="text-[#b8f3c6]">{activeFilter.toUpperCase()}</strong>.
+          Dispatch a job on Page 02 or clear the filter.
         </div>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800 font-mono text-xs uppercase tracking-wider text-slate-400">
+              <tr className="border-b border-[#b8f3c6]/[0.14] font-mono text-xs uppercase tracking-wider text-emerald-100/65">
                 <th className="w-8 pb-3 pr-2 font-medium" aria-label="Expand" />
                 <th className="pb-3 pr-3 font-medium">Job ID</th>
                 <th className="pb-3 pr-3 font-medium">Type</th>
@@ -136,7 +140,7 @@ export default function JobInspector({
                 <th className="pb-3 text-right font-medium">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-[#b8f3c6]/[0.08]">
               {filteredJobs.map((job) => {
                 const isExpanded = expandedId === job.id;
                 const canReplay =
@@ -149,20 +153,20 @@ export default function JobInspector({
                       onClick={() =>
                         setExpandedId((prev) => (prev === job.id ? null : job.id))
                       }
-                      className="cursor-pointer text-slate-300 transition-colors hover:bg-slate-800/40"
+                      className="cursor-pointer text-emerald-50/90 transition-colors hover:bg-[#b8f3c6]/[0.04]"
                     >
-                      <td className="py-3 pr-2 text-slate-400">
+                      <td className="py-3 pr-2 text-emerald-100/65">
                         {isExpanded ? (
-                          <ChevronDown className="h-4 w-4" />
+                          <ChevronDown className="h-4 w-4 text-[#b8f3c6]" />
                         ) : (
                           <ChevronRight className="h-4 w-4" />
                         )}
                       </td>
-                      <td className="py-3 pr-3 font-mono text-slate-200">
+                      <td className="py-3 pr-3 font-mono text-white">
                         {job.id ? `${job.id.slice(0, 8)}…` : 'unknown'}
                       </td>
                       <td className="py-3 pr-3">
-                        <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-xs text-cyan-300">
+                        <span className="rounded bg-[#122e25] px-2 py-0.5 font-mono text-xs text-[#b8f3c6]">
                           {job.type}
                         </span>
                       </td>
@@ -170,13 +174,13 @@ export default function JobInspector({
                         <span
                           className={`rounded border px-2 py-0.5 font-mono text-xs font-medium ${
                             STATUS_BADGE[job.normalizedStatus] ||
-                            'border-slate-700 bg-slate-800 text-slate-300'
+                            'border-[#b8f3c6]/20 bg-[#122e25] text-emerald-100'
                           }`}
                         >
                           {job.normalizedStatus}
                         </span>
                       </td>
-                      <td className="py-3 pr-3 font-mono text-slate-300 tabular-nums">
+                      <td className="py-3 pr-3 font-mono text-emerald-100/85 tabular-nums">
                         {job.attempts ?? 0}/{job.maxRetries ?? '—'}
                       </td>
                       <td
@@ -188,13 +192,13 @@ export default function JobInspector({
                             type="button"
                             disabled={replayingId === job.id}
                             onClick={() => handleReplay(job.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 font-mono text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#b8f3c6] px-2.5 py-1 font-mono text-xs font-semibold text-[#081813] transition hover:bg-[#d2f9dc] disabled:opacity-50"
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
                             {replayingId === job.id ? 'Replaying…' : 'Replay'}
                           </button>
                         ) : (
-                          <span className="font-mono text-xs text-slate-400">
+                          <span className="font-mono text-xs text-emerald-100/60 tabular-nums">
                             {job.timestampLabel || '—'}
                           </span>
                         )}
@@ -202,14 +206,14 @@ export default function JobInspector({
                     </tr>
 
                     {isExpanded && (
-                      <tr className="bg-slate-950/80">
+                      <tr className="bg-[#081813]/95">
                         <td colSpan={6} className="p-4">
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                              <span className="font-mono text-xs font-semibold text-slate-300">
+                              <span className="font-mono text-xs font-semibold text-[#b8f3c6]">
                                 Payload &amp; Envelope
                               </span>
-                              <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg border border-slate-800 bg-[#050811] p-2.5 font-mono text-xs text-slate-300">
+                              <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg border border-[#b8f3c6]/[0.14] bg-[#0d231c] p-2.5 font-mono text-xs text-emerald-50/90">
                                 {JSON.stringify(
                                   {
                                     id: job.id,
@@ -225,28 +229,28 @@ export default function JobInspector({
                             </div>
 
                             <div className="space-y-2 font-mono text-xs">
-                              <span className="font-semibold text-slate-300">
+                              <span className="font-semibold text-[#b8f3c6]">
                                 Execution &amp; Retry History
                               </span>
-                              <div className="rounded-lg border border-slate-800 bg-[#050811] p-2.5 text-slate-300">
+                              <div className="rounded-lg border border-[#b8f3c6]/[0.14] bg-[#0d231c] p-2.5 text-emerald-50/90">
                                 <p>
-                                  <span className="text-slate-400">Category:</span>{' '}
+                                  <span className="text-emerald-100/60">Category:</span>{' '}
                                   {job.failureCategory || job.normalizedStatus}
                                 </p>
                                 <p className="mt-1">
-                                  <span className="text-slate-400">Attempts:</span>{' '}
+                                  <span className="text-emerald-100/60">Attempts:</span>{' '}
                                   <span className="tabular-nums">
                                     {job.attempts ?? 0} of {job.maxRetries ?? '—'}
                                   </span>
                                 </p>
                                 {job.failureReason && (
                                   <p className="mt-1 text-rose-300">
-                                    <span className="text-slate-400">Reason:</span>{' '}
+                                    <span className="text-emerald-100/60">Reason:</span>{' '}
                                     {job.failureReason}
                                   </p>
                                 )}
                                 {job.failedAt && (
-                                  <p className="mt-1 text-slate-400">
+                                  <p className="mt-1 text-emerald-100/65 tabular-nums">
                                     Failed at:{' '}
                                     {new Date(job.failedAt).toLocaleTimeString()}
                                   </p>
