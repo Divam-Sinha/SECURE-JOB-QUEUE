@@ -18,7 +18,7 @@
 
 <br />
 
-<img src="./docs/architecture.jpg" alt="Secure Distributed Job Queue Architecture" width="100%" />
+<img src="./docs/architecture.png" alt="Secure Distributed Job Queue Architecture" width="100%" />
 
 </div>
 
@@ -129,7 +129,7 @@
   ```text
   SECURE-JOB-QUEUE/
   ├── docs/
-  │   └── architecture.jpg        # System architecture & data-flow diagram
+  │   └── architecture.png        # System architecture & data-flow diagram
   ├── backend/
   │   ├── src/
   │   │   ├── api/                # Express routes, API key guard, Zod schemas, SSE stream
@@ -142,7 +142,8 @@
   │   │   ├── components/         # StatCard, PipelineVisualizer, JobSubmitForm, JobInspector, WorkerPoolPanel, SecurityAlertsFeed
   │   │   └── App.jsx
   │   └── package.json
-  └── README.md
+  ├── docker-compose.yml
+  └── readme.md
   ```
 </details>
 
