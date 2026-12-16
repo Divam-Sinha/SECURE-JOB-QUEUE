@@ -7,8 +7,6 @@ import {
   CheckCircle2,
   Clock,
   Inbox,
-  Layers,
-  LayoutGrid,
   Lock,
   Pause,
   Play,
@@ -77,8 +75,6 @@ export default function App() {
   const [backendJobs, setBackendJobs] = useState(null);
 
   const [statusFilter, setStatusFilter] = useState('all');
-  const [rightTab, setRightTab] = useState('inspector');
-  const [stackRightPanels, setStackRightPanels] = useState(false);
 
   const [pulsedStages, setPulsedStages] = useState({});
   const [rateLimitInfo, setRateLimitInfo] = useState(null);
@@ -97,24 +93,60 @@ export default function App() {
   const currentPageMeta =
     PAGES.find((p) => p.id === activePage) || PAGES[0];
 
+  // Deterministic 01-04 page tracking: stays locked on Page 01 until user scrolls
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setActivePage(entry.target.id);
-          }
+    let ticking = false;
+
+    const updateActivePage = () => {
+      ticking = false;
+
+      if (window.scrollY < 32) {
+        setActivePage('page-1');
+        return;
+      }
+
+      const reachedBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 24;
+      if (reachedBottom) {
+        setActivePage('page-4');
+        return;
+      }
+
+      const scanLine = window.innerHeight * 0.42;
+      let currentId = PAGES[0].id;
+
+      for (const page of PAGES) {
+        const el = document.getElementById(page.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= scanLine && rect.bottom >= scanLine) {
+          currentId = page.id;
+          break;
         }
-      },
-      { threshold: 0.4 }
-    );
+        if (rect.top <= scanLine) {
+          currentId = page.id;
+        }
+      }
 
-    for (const p of PAGES) {
-      const el = document.getElementById(p.id);
-      if (el) observer.observe(el);
-    }
+      setActivePage(currentId);
+    };
 
-    return () => observer.disconnect();
+    const onScrollOrResize = () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(updateActivePage);
+      }
+    };
+
+    updateActivePage();
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
   }, []);
 
   const pulseStage = useCallback((stageId) => {
@@ -147,28 +179,32 @@ export default function App() {
       onData: (next) => {
         setLastHeartbeat(new Date().toLocaleTimeString());
         const prev = prevMetricsRef.current;
+        const isInitialHydration = !prev.timestamp;
 
-        if (next.totals.enqueued > prev.totals.enqueued) {
-          pulseStage('producer');
-          pulseStage('redis');
-        }
-        if (
-          next.securityAlerts.length > prev.securityAlerts.length ||
-          next.totals.tampered > prev.totals.tampered
-        ) {
-          pulseStage('security');
-        }
-        if (
-          next.queues.delayed > prev.queues.delayed ||
-          next.queues.pending > prev.queues.pending
-        ) {
-          pulseStage('redis');
-        }
-        if (
-          next.queues.processing > prev.queues.processing ||
-          next.totals.completed > prev.totals.completed
-        ) {
-          pulseStage('workers');
+        // Avoid triggering pulse animations on initial Page 01 load before user interaction
+        if (!isInitialHydration) {
+          if (next.totals.enqueued > prev.totals.enqueued) {
+            pulseStage('producer');
+            pulseStage('redis');
+          }
+          if (
+            next.securityAlerts.length > prev.securityAlerts.length ||
+            next.totals.tampered > prev.totals.tampered
+          ) {
+            pulseStage('security');
+          }
+          if (
+            next.queues.delayed > prev.queues.delayed ||
+            next.queues.pending > prev.queues.pending
+          ) {
+            pulseStage('redis');
+          }
+          if (
+            next.queues.processing > prev.queues.processing ||
+            next.totals.completed > prev.totals.completed
+          ) {
+            pulseStage('workers');
+          }
         }
 
         const completedDelta = Math.max(
@@ -216,7 +252,7 @@ export default function App() {
     [loadJobs, pulseStage]
   );
 
-  // HANDit-inspired Auto-Play Demo walkthrough across all 4 pages
+  // Auto-Play Demo walkthrough across all 4 pages (only runs when explicitly toggled)
   useEffect(() => {
     if (!autoPlay) return;
 
@@ -228,6 +264,7 @@ export default function App() {
     const interval = setInterval(async () => {
       stepIndex = (stepIndex + 1) % PAGES.length;
       const target = PAGES[stepIndex];
+      setActivePage(target.id);
       scrollToPage(target.id);
 
       if (target.id === 'page-1') {
@@ -258,7 +295,6 @@ export default function App() {
             attempts: 0,
           });
         } catch {
-          // If backend API is offline during demo, still pulse visual stages
           pulseStage('producer');
           pulseStage('redis');
         }
@@ -315,7 +351,11 @@ export default function App() {
     ).length;
     const authBlocks = alerts.filter((a) => {
       const kind = String(a.type || a.category || '').toLowerCase();
-      return kind.includes('auth') || kind.includes('key') || kind.includes('unauthorized');
+      return (
+        kind.includes('auth') ||
+        kind.includes('key') ||
+        kind.includes('unauthorized')
+      );
     }).length;
 
     return {
@@ -325,10 +365,16 @@ export default function App() {
     };
   }, [metrics.securityAlerts]);
 
+  function handleNavigate(pageId) {
+    setAutoPlay(false);
+    setActivePage(pageId);
+    scrollToPage(pageId);
+  }
+
   function handleKpiClick(filterId) {
     setAutoPlay(false);
     setStatusFilter(filterId);
-    setRightTab('inspector');
+    setActivePage('page-3');
     scrollToPage('page-3');
   }
 
@@ -338,7 +384,7 @@ export default function App() {
         {/* Reactive 64px architectural forest grid */}
         <ReactiveGridBackdrop activityCount={gridActivityCount} />
 
-        {/* HANDit-Inspired Frosted Forest Header */}
+        {/* Frosted Forest Header */}
         <header className="sticky top-0 z-50 border-b border-[#b8f3c6]/[0.14] bg-[#081813]/85 backdrop-blur-xl">
           <motion.div
             style={{ scaleX }}
@@ -379,10 +425,7 @@ export default function App() {
                     <button
                       key={page.id}
                       type="button"
-                      onClick={() => {
-                        setAutoPlay(false);
-                        scrollToPage(page.id);
-                      }}
+                      onClick={() => handleNavigate(page.id)}
                       className={`relative rounded-md px-2.5 py-1 font-mono text-xs transition ${
                         isCurrent
                           ? 'text-[#b8f3c6]'
@@ -477,7 +520,7 @@ export default function App() {
           </div>
         </header>
 
-        {/* Floating Right-Hand Page Rail */}
+        {/* Floating Right-Hand Page Rail (01, 02, 03, 04) */}
         <aside
           aria-label="Page scroll indicator"
           className="fixed top-1/2 right-4 z-40 hidden -translate-y-1/2 flex-col items-center gap-3 xl:flex"
@@ -488,10 +531,7 @@ export default function App() {
               <button
                 key={page.id}
                 type="button"
-                onClick={() => {
-                  setAutoPlay(false);
-                  scrollToPage(page.id);
-                }}
+                onClick={() => handleNavigate(page.id)}
                 title={`${page.num} — ${page.label}`}
                 className="group flex items-center gap-2 focus:outline-none"
               >
@@ -518,7 +558,7 @@ export default function App() {
 
         <main className="relative z-10">
           {/* ==============================================================
-              PAGE 01: FULL-BLEED TELEMETRY & SINE-WAVE PIPELINE (max-w-7xl)
+              PAGE 01: FULL-VIEWPORT TELEMETRY & SINE-WAVE PIPELINE
           =============================================================== */}
           <OrbitalIrisSection
             id="page-1"
@@ -526,7 +566,7 @@ export default function App() {
             containerClass="max-w-7xl"
             isFirst
           >
-            <div className="space-y-7">
+            <div className="flex min-h-[calc(100vh-5.5rem)] flex-col justify-center space-y-7 py-4">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <MaskedLineReveal>
@@ -552,7 +592,7 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => scrollToPage('page-2')}
+                  onClick={() => handleNavigate('page-2')}
                   className="inline-flex items-center gap-2 rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-4 py-2 font-mono text-xs text-[#b8f3c6] transition hover:border-[#b8f3c6]/60 hover:bg-[#122e25]"
                 >
                   <span>02 Dispatch</span>
@@ -643,14 +683,14 @@ export default function App() {
           </OrbitalIrisSection>
 
           {/* ==============================================================
-              PAGE 02: 2-COLUMN SIGNED PRODUCER & WORKER POOL (max-w-6xl)
+              PAGE 02: SIGNED PRODUCER & COMPACT WORKER POOL
           =============================================================== */}
           <OrbitalIrisSection
             id="page-2"
             watermark="DISPATCH"
             containerClass="max-w-6xl"
           >
-            <div className="space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
+            <div className="min-h-[calc(100vh-5.5rem)] space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <MaskedLineReveal>
@@ -669,7 +709,7 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => scrollToPage('page-3')}
+                  onClick={() => handleNavigate('page-3')}
                   className="inline-flex items-center gap-2 rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-4 py-2 font-mono text-xs text-[#b8f3c6] transition hover:border-[#b8f3c6]/60 hover:bg-[#122e25]"
                 >
                   <span>03 Inspector</span>
@@ -693,21 +733,23 @@ export default function App() {
                   delay={0.08}
                   className="lg:col-span-5"
                 >
-                  <WorkerPoolPanel workers={metrics.workers} />
+                  <div className="max-h-[470px] overflow-y-auto rounded-2xl pr-1">
+                    <WorkerPoolPanel workers={metrics.workers} />
+                  </div>
                 </SlideReveal>
               </div>
             </div>
           </OrbitalIrisSection>
 
           {/* ==============================================================
-              PAGE 03: JOB INSPECTOR & DLQ RECOVERY (max-w-6xl)
+              PAGE 03: JOB INSPECTOR & DLQ RECOVERY
           =============================================================== */}
           <OrbitalIrisSection
             id="page-3"
             watermark="INSPECTOR"
             containerClass="max-w-6xl"
           >
-            <div className="space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
+            <div className="min-h-[calc(100vh-5.5rem)] space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <MaskedLineReveal>
@@ -724,86 +766,30 @@ export default function App() {
                   </h2>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#b8f3c6]/[0.14] bg-[#0d231c] p-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStackRightPanels(false);
-                        setRightTab('inspector');
-                      }}
-                      className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
-                        !stackRightPanels && rightTab === 'inspector'
-                          ? 'bg-[#b8f3c6]/15 text-[#b8f3c6] ring-1 ring-[#b8f3c6]/50'
-                          : 'text-emerald-100/65 hover:text-white'
-                      }`}
-                    >
-                      Inspector ({unifiedJobs.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStackRightPanels(false);
-                        setRightTab('workers');
-                      }}
-                      className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
-                        !stackRightPanels && rightTab === 'workers'
-                          ? 'bg-[#b8f3c6]/15 text-[#b8f3c6] ring-1 ring-[#b8f3c6]/50'
-                          : 'text-emerald-100/65 hover:text-white'
-                      }`}
-                    >
-                      Workers ({metrics.workers.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setStackRightPanels((prev) => !prev)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#b8f3c6]/20 bg-[#122e25] px-2.5 py-1.5 font-mono text-xs text-[#b8f3c6] hover:bg-[#183b30]"
-                    >
-                      {stackRightPanels ? (
-                        <>
-                          <LayoutGrid className="h-3.5 w-3.5" />
-                          Tabs
-                        </>
-                      ) : (
-                        <>
-                          <Layers className="h-3.5 w-3.5" />
-                          Stack All
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => scrollToPage('page-4')}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-4 py-2 font-mono text-xs text-[#b8f3c6] transition hover:border-[#b8f3c6]/60 hover:bg-[#122e25]"
-                  >
-                    <span>04 Security</span>
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('page-4')}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-4 py-2 font-mono text-xs text-[#b8f3c6] transition hover:border-[#b8f3c6]/60 hover:bg-[#122e25]"
+                >
+                  <span>04 Security</span>
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </button>
               </div>
 
-              <SlideReveal className="space-y-5">
-                {(stackRightPanels || rightTab === 'inspector') && (
-                  <JobInspector
-                    jobs={unifiedJobs}
-                    activeFilter={statusFilter}
-                    onFilterChange={setStatusFilter}
-                    onRefresh={loadJobs}
-                    onRateLimitUpdate={setRateLimitInfo}
-                  />
-                )}
-
-                {(stackRightPanels || rightTab === 'workers') && (
-                  <WorkerPoolPanel workers={metrics.workers} />
-                )}
+              <SlideReveal>
+                <JobInspector
+                  jobs={unifiedJobs}
+                  activeFilter={statusFilter}
+                  onFilterChange={setStatusFilter}
+                  onRefresh={loadJobs}
+                  onRateLimitUpdate={setRateLimitInfo}
+                />
               </SlideReveal>
             </div>
           </OrbitalIrisSection>
 
           {/* ==============================================================
-              PAGE 04: DEDICATED ZERO-TRUST SECURITY & AUDIT FEED (max-w-6xl)
+              PAGE 04: DEDICATED ZERO-TRUST SECURITY & AUDIT FEED
           =============================================================== */}
           <OrbitalIrisSection
             id="page-4"
@@ -811,7 +797,7 @@ export default function App() {
             containerClass="max-w-6xl"
             isLast
           >
-            <div className="space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
+            <div className="min-h-[calc(100vh-5.5rem)] space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <MaskedLineReveal>
@@ -837,7 +823,7 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => scrollToPage('page-1')}
+                  onClick={() => handleNavigate('page-1')}
                   className="inline-flex items-center gap-2 rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-4 py-2 font-mono text-xs text-[#b8f3c6] transition hover:border-[#b8f3c6]/60 hover:bg-[#122e25]"
                 >
                   <span>01 Telemetry</span>
