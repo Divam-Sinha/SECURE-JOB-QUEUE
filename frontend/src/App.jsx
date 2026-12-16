@@ -643,7 +643,7 @@ export default function App() {
           </OrbitalIrisSection>
 
           {/* ==============================================================
-              PAGE 02: 2-COLUMN SIGNED PRODUCER & LIVE FEEDBACK (max-w-6xl)
+              PAGE 02: 2-COLUMN SIGNED PRODUCER & WORKER POOL (max-w-6xl)
           =============================================================== */}
           <OrbitalIrisSection
             id="page-2"
@@ -691,13 +691,9 @@ export default function App() {
                   axis="x"
                   distance={24}
                   delay={0.08}
-                  className="space-y-4 lg:col-span-5"
+                  className="lg:col-span-5"
                 >
                   <WorkerPoolPanel workers={metrics.workers} />
-                  <SecurityAlertsFeed
-                    alerts={metrics.securityAlerts}
-                    onTestTriggered={() => pulseStage('security')}
-                  />
                 </SlideReveal>
               </div>
             </div>
