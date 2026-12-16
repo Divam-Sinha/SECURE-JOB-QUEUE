@@ -3,11 +3,13 @@ import { motion, useScroll, useSpring } from 'framer-motion';
 import {
   Activity,
   ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Clock,
   Inbox,
   Layers,
   LayoutGrid,
+  Lock,
   Pause,
   Play,
   RefreshCw,
@@ -49,6 +51,7 @@ const PAGES = [
   { id: 'page-1', num: '01', code: 'TELEMETRY WIPE', label: 'Telemetry' },
   { id: 'page-2', num: '02', code: 'PRODUCER GATE', label: 'Dispatch' },
   { id: 'page-3', num: '03', code: 'OBSERVABILITY', label: 'Inspector' },
+  { id: 'page-4', num: '04', code: 'ZERO-TRUST SHIELD', label: 'Security' },
 ];
 
 function scrollToPage(pageId) {
@@ -213,7 +216,7 @@ export default function App() {
     [loadJobs, pulseStage]
   );
 
-  // HANDit-inspired Auto-Play Demo walkthrough across all 3 pages
+  // HANDit-inspired Auto-Play Demo walkthrough across all 4 pages
   useEffect(() => {
     if (!autoPlay) return;
 
@@ -262,6 +265,8 @@ export default function App() {
       } else if (target.id === 'page-3') {
         loadJobs();
         setGridActivityCount((c) => c + 1);
+      } else if (target.id === 'page-4') {
+        pulseStage('security');
       }
     }, 5200);
 
@@ -301,6 +306,25 @@ export default function App() {
     return Array.from(map.values());
   }, [backendJobs, sessionJobs, dlqJobs]);
 
+  const securityStats = useMemo(() => {
+    const alerts = metrics.securityAlerts || [];
+    const rateLimitBlocks = alerts.filter((a) =>
+      String(a.type || a.category || '')
+        .toLowerCase()
+        .includes('rate_limit')
+    ).length;
+    const authBlocks = alerts.filter((a) => {
+      const kind = String(a.type || a.category || '').toLowerCase();
+      return kind.includes('auth') || kind.includes('key') || kind.includes('unauthorized');
+    }).length;
+
+    return {
+      rateLimitBlocks,
+      authBlocks,
+      totalAlerts: alerts.length,
+    };
+  }, [metrics.securityAlerts]);
+
   function handleKpiClick(filterId) {
     setAutoPlay(false);
     setStatusFilter(filterId);
@@ -339,7 +363,7 @@ export default function App() {
             <div className="hidden items-center gap-3 lg:flex">
               <div className="flex items-center gap-2.5">
                 <span className="rounded border border-[#b8f3c6]/35 bg-[#0d231c] px-2.5 py-1 font-mono text-xs font-semibold text-white tabular-nums">
-                  {currentPageMeta.num} / 03
+                  {currentPageMeta.num} / 04
                 </span>
                 <span className="font-mono text-xs tracking-widest text-[#b8f3c6]">
                   {currentPageMeta.code}
@@ -507,7 +531,7 @@ export default function App() {
                 <div>
                   <MaskedLineReveal>
                     <span className="inline-block rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-3 py-1 font-mono text-xs uppercase tracking-widest text-[#b8f3c6]">
-                      01 / 03 • Control Plane Telemetry
+                      01 / 04 • Control Plane Telemetry
                     </span>
                   </MaskedLineReveal>
 
@@ -631,7 +655,7 @@ export default function App() {
                 <div>
                   <MaskedLineReveal>
                     <span className="inline-block rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-3 py-1 font-mono text-xs uppercase tracking-widest text-[#b8f3c6]">
-                      02 / 03 • Producer &amp; Chaos Simulation
+                      02 / 04 • Producer &amp; Chaos Simulation
                     </span>
                   </MaskedLineReveal>
 
@@ -686,14 +710,13 @@ export default function App() {
             id="page-3"
             watermark="INSPECTOR"
             containerClass="max-w-6xl"
-            isLast
           >
             <div className="space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <MaskedLineReveal>
                     <span className="inline-block rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-3 py-1 font-mono text-xs uppercase tracking-widest text-[#b8f3c6]">
-                      03 / 03 • Live Observability &amp; DLQ Recovery
+                      03 / 04 • Live Observability &amp; DLQ Recovery
                     </span>
                   </MaskedLineReveal>
 
@@ -705,65 +728,62 @@ export default function App() {
                   </h2>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#b8f3c6]/[0.14] bg-[#0d231c] p-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#b8f3c6]/[0.14] bg-[#0d231c] p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStackRightPanels(false);
+                        setRightTab('inspector');
+                      }}
+                      className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
+                        !stackRightPanels && rightTab === 'inspector'
+                          ? 'bg-[#b8f3c6]/15 text-[#b8f3c6] ring-1 ring-[#b8f3c6]/50'
+                          : 'text-emerald-100/65 hover:text-white'
+                      }`}
+                    >
+                      Inspector ({unifiedJobs.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStackRightPanels(false);
+                        setRightTab('workers');
+                      }}
+                      className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
+                        !stackRightPanels && rightTab === 'workers'
+                          ? 'bg-[#b8f3c6]/15 text-[#b8f3c6] ring-1 ring-[#b8f3c6]/50'
+                          : 'text-emerald-100/65 hover:text-white'
+                      }`}
+                    >
+                      Workers ({metrics.workers.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStackRightPanels((prev) => !prev)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#b8f3c6]/20 bg-[#122e25] px-2.5 py-1.5 font-mono text-xs text-[#b8f3c6] hover:bg-[#183b30]"
+                    >
+                      {stackRightPanels ? (
+                        <>
+                          <LayoutGrid className="h-3.5 w-3.5" />
+                          Tabs
+                        </>
+                      ) : (
+                        <>
+                          <Layers className="h-3.5 w-3.5" />
+                          Stack All
+                        </>
+                      )}
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => {
-                      setStackRightPanels(false);
-                      setRightTab('inspector');
-                    }}
-                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
-                      !stackRightPanels && rightTab === 'inspector'
-                        ? 'bg-[#b8f3c6]/15 text-[#b8f3c6] ring-1 ring-[#b8f3c6]/50'
-                        : 'text-emerald-100/65 hover:text-white'
-                    }`}
+                    onClick={() => scrollToPage('page-4')}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-4 py-2 font-mono text-xs text-[#b8f3c6] transition hover:border-[#b8f3c6]/60 hover:bg-[#122e25]"
                   >
-                    Inspector ({unifiedJobs.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStackRightPanels(false);
-                      setRightTab('workers');
-                    }}
-                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
-                      !stackRightPanels && rightTab === 'workers'
-                        ? 'bg-[#b8f3c6]/15 text-[#b8f3c6] ring-1 ring-[#b8f3c6]/50'
-                        : 'text-emerald-100/65 hover:text-white'
-                    }`}
-                  >
-                    Workers ({metrics.workers.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStackRightPanels(false);
-                      setRightTab('security');
-                    }}
-                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition tabular-nums ${
-                      !stackRightPanels && rightTab === 'security'
-                        ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/50'
-                        : 'text-emerald-100/65 hover:text-white'
-                    }`}
-                  >
-                    Security ({metrics.securityAlerts.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStackRightPanels((prev) => !prev)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#b8f3c6]/20 bg-[#122e25] px-2.5 py-1.5 font-mono text-xs text-[#b8f3c6] hover:bg-[#183b30]"
-                  >
-                    {stackRightPanels ? (
-                      <>
-                        <LayoutGrid className="h-3.5 w-3.5" />
-                        Tabs
-                      </>
-                    ) : (
-                      <>
-                        <Layers className="h-3.5 w-3.5" />
-                        Stack All
-                      </>
-                    )}
+                    <span>04 Security</span>
+                    <ArrowDown className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
@@ -782,13 +802,91 @@ export default function App() {
                 {(stackRightPanels || rightTab === 'workers') && (
                   <WorkerPoolPanel workers={metrics.workers} />
                 )}
+              </SlideReveal>
+            </div>
+          </OrbitalIrisSection>
 
-                {(stackRightPanels || rightTab === 'security') && (
-                  <SecurityAlertsFeed
-                    alerts={metrics.securityAlerts}
-                    onTestTriggered={() => pulseStage('security')}
+          {/* ==============================================================
+              PAGE 04: DEDICATED ZERO-TRUST SECURITY & AUDIT FEED (max-w-6xl)
+          =============================================================== */}
+          <OrbitalIrisSection
+            id="page-4"
+            watermark="SECURITY"
+            containerClass="max-w-6xl"
+            isLast
+          >
+            <div className="space-y-6 border-t border-[#b8f3c6]/[0.1] pt-10">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <MaskedLineReveal>
+                    <span className="inline-block rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-3 py-1 font-mono text-xs uppercase tracking-widest text-[#b8f3c6]">
+                      04 / 04 • Zero-Trust Guardrails &amp; Audit Feed
+                    </span>
+                  </MaskedLineReveal>
+
+                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                    <MaskedLineReveal
+                      lines={['Security Perimeter & Intrusion Log']}
+                      delay={0.05}
+                    />
+                  </h2>
+
+                  <SlideReveal delay={0.14}>
+                    <p className="mt-2 max-w-xl text-sm text-emerald-100/75">
+                      Live telemetry for HMAC-SHA256 payload verification, Lua
+                      sliding-window rate limits, and API key perimeter rejections.
+                    </p>
+                  </SlideReveal>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => scrollToPage('page-1')}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#b8f3c6]/25 bg-[#0d231c] px-4 py-2 font-mono text-xs text-[#b8f3c6] transition hover:border-[#b8f3c6]/60 hover:bg-[#122e25]"
+                >
+                  <span>01 Telemetry</span>
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <StaggerGrid
+                staggerDelay={0.055}
+                className="grid grid-cols-1 gap-3.5 sm:grid-cols-3"
+              >
+                <StaggerItem>
+                  <StatCard
+                    label="HMAC Tampered"
+                    value={metrics.totals.tampered}
+                    subtext="Signature mismatch rejected"
+                    accent="rose"
+                    icon={ShieldAlert}
                   />
-                )}
+                </StaggerItem>
+                <StaggerItem>
+                  <StatCard
+                    label="Rate Limit Blocks"
+                    value={securityStats.rateLimitBlocks}
+                    subtext="Lua sliding-window HTTP 429"
+                    accent="amber"
+                    icon={Activity}
+                  />
+                </StaggerItem>
+                <StaggerItem>
+                  <StatCard
+                    label="Audit Events"
+                    value={securityStats.totalAlerts}
+                    subtext={`${securityStats.authBlocks} auth / key blocks`}
+                    accent="sky"
+                    icon={Lock}
+                  />
+                </StaggerItem>
+              </StaggerGrid>
+
+              <SlideReveal delay={0.1}>
+                <SecurityAlertsFeed
+                  alerts={metrics.securityAlerts}
+                  onTestTriggered={() => pulseStage('security')}
+                />
               </SlideReveal>
             </div>
           </OrbitalIrisSection>
