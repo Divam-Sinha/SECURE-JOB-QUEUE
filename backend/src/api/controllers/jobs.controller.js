@@ -1,5 +1,6 @@
 const {
   enqueueJob,
+  getJobs,
   getDlqJobs,
   replayDlqJob,
 } = require('../../queue/queueService');
@@ -17,6 +18,19 @@ async function createJob(req, res, next) {
         maxRetries: job.maxRetries,
         timeoutMs: job.timeoutMs,
       },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function listJobs(req, res, next) {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
+    const jobs = await getJobs(limit);
+    return res.status(200).json({
+      count: jobs.length,
+      jobs,
     });
   } catch (err) {
     return next(err);
@@ -60,6 +74,7 @@ async function replayJob(req, res, next) {
 
 module.exports = {
   createJob,
+  listJobs,
   listDlqJobs,
   replayJob,
 };

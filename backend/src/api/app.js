@@ -6,6 +6,9 @@ const { checkRedisHealth } = require('../config/redis');
 
 const app = express();
 
+// Trust Render's reverse proxy so req.ip reflects the real client IP instead of ::1
+app.set('trust proxy', 1);
+
 // 1. API Hardening
 app.disable('x-powered-by');
 app.use(helmet());
@@ -39,7 +42,7 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// 4. API Routes (uncomment as we build jobs.routes.js and metrics.routes.js)
+// 4. API Routes
 app.use('/api/jobs', require('./routes/jobs.routes'));
 app.use('/api/metrics', require('./routes/metrics.routes'));
 

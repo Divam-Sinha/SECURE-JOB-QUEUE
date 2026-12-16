@@ -36,9 +36,11 @@ async function enqueueJob(jobInput) {
   pipeline.hset(jobKey(job.id), {
     id: job.id,
     type: job.type,
+    payload: JSON.stringify(job.payload ?? {}),
     status: isDelayed ? 'delayed' : 'pending',
     attempts: '0',
     maxRetries: String(job.maxRetries),
+    timeoutMs: String(job.timeoutMs),
     createdAt: String(job.createdAt),
     runAt: String(job.runAt),
   });
@@ -142,6 +144,74 @@ async function moveToDlq(rawJob, job, reason, category = 'failed') {
   await pipeline.exec();
 }
 
+async function getJobs(limit = 50) {
+  const pattern = jobKey('*');
+  let cursor = '0';
+  const matchedKeys = [];
+
+  do {
+    const [nextCursor, batch] = await redis.scan(
+      cursor,
+      'MATCH',
+      pattern,
+      'COUNT',
+      100
+    );
+    cursor = nextCursor;
+    matchedKeys.push(...batch);
+  } while (cursor !== '0');
+
+  if (matchedKeys.length === 0) {
+    return [];
+  }
+
+  const pipeline = redis.pipeline();
+  for (const key of matchedKeys) {
+    pipeline.hgetall(key);
+  }
+  const results = await pipeline.exec();
+
+  return results
+    .map(([, data]) => {
+      if (!data || !data.id) return null;
+
+      let parsedPayload = {};
+      if (data.payload) {
+        try {
+          parsedPayload = JSON.parse(data.payload);
+        } catch {
+          parsedPayload = data.payload;
+        }
+      }
+
+      const rawAttempts = Number(data.attempts || 0);
+      const attempts =
+        data.status === 'completed' && rawAttempts === 0 ? 1 : rawAttempts;
+
+      return {
+        id: data.id,
+        type: data.type,
+        status: data.status || 'pending',
+        payload: parsedPayload,
+        attempts,
+        maxRetries: Number(data.maxRetries || 2),
+        timeoutMs: data.timeoutMs ? Number(data.timeoutMs) : undefined,
+        createdAt: data.createdAt ? Number(data.createdAt) : Date.now(),
+        runAt: data.runAt ? Number(data.runAt) : undefined,
+        completedAt: data.completedAt ? Number(data.completedAt) : undefined,
+        durationMs: data.durationMs ? Number(data.durationMs) : undefined,
+        failedAt: data.failedAt ? Number(data.failedAt) : undefined,
+        failureCategory: data.failureCategory || undefined,
+        failureReason: data.failureReason || undefined,
+        lastError: data.lastError || undefined,
+        replayedFrom: data.replayedFrom || undefined,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, limit);
+}
+
 async function getDlqJobs(limit = 50) {
   const entries = await redis.lrange(KEYS.DLQ, 0, limit - 1);
   return entries.map((item) => JSON.parse(item));
@@ -177,10 +247,16 @@ async function replayDlqJob(jobId) {
     .hset(jobKey(replayedJob.id), {
       id: replayedJob.id,
       type: replayedJob.type,
+      payload: JSON.stringify(replayedJob.payload ?? {}),
       status: 'pending',
+      attempts: '0',
+      maxRetries: String(replayedJob.maxRetries),
+      timeoutMs: String(replayedJob.timeoutMs),
       replayedFrom: jobId,
       createdAt: String(replayedJob.createdAt),
+      runAt: String(replayedJob.runAt),
     })
+    .expire(jobKey(replayedJob.id), 86400)
     .incr(KEYS.METRICS.ENQUEUED)
     .exec();
 
@@ -233,6 +309,7 @@ module.exports = {
   markCompleted,
   handleJobFailure,
   moveToDlq,
+  getJobs,
   getDlqJobs,
   replayDlqJob,
   getQueueMetrics,
