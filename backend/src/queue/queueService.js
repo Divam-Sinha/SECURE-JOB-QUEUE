@@ -4,6 +4,40 @@ const { signPayload } = require('../security/hmac');
 const { KEYS, jobKey } = require('./keys');
 const { calculateBackoffMs, shouldRetry } = require('./retryPolicy');
 
+const WORKER_STALE_MS = 30_000;
+
+function safeJsonParse(raw) {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function parseHeartbeatMs(worker) {
+  const raw =
+    worker?.lastHeartbeat ??
+    worker?.heartbeatAt ??
+    worker?.updatedAt ??
+    worker?.lastSeen ??
+    worker?.timestamp;
+
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw < 1e12 ? raw * 1000 : raw;
+  }
+
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const numeric = Number(raw);
+    if (Number.isFinite(numeric)) {
+      return numeric < 1e12 ? numeric * 1000 : numeric;
+    }
+    const parsed = Date.parse(raw);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+
+  return null;
+}
+
 function buildSignedJob({ type, payload, delayMs = 0, maxRetries, timeoutMs }) {
   const id = crypto.randomUUID();
   const createdAt = Date.now();
@@ -44,7 +78,7 @@ async function enqueueJob(jobInput) {
     createdAt: String(job.createdAt),
     runAt: String(job.runAt),
   });
-  pipeline.expire(jobKey(job.id), 86400); // Keep job metadata for 24h
+  pipeline.expire(jobKey(job.id), 86400);
 
   if (isDelayed) {
     pipeline.zadd(KEYS.DELAYED, job.runAt, serialized);
@@ -58,7 +92,6 @@ async function enqueueJob(jobInput) {
   return job;
 }
 
-// Uses a dedicated blocking Redis client (from createRedisClient)
 async function dequeueJob(blockingClient, timeoutSec = 2) {
   const raw = await blockingClient.blmove(
     KEYS.PENDING,
@@ -128,7 +161,7 @@ async function moveToDlq(rawJob, job, reason, category = 'failed') {
     .pipeline()
     .lrem(KEYS.PROCESSING, 1, rawJob)
     .lpush(KEYS.DLQ, dlqEntry)
-    .ltrim(KEYS.DLQ, 0, 499) // Cap DLQ history at 500 entries
+    .ltrim(KEYS.DLQ, 0, 499)
     .incr(KEYS.METRICS.FAILED)
     .incr(KEYS.METRICS.DLQ);
 
@@ -281,7 +314,37 @@ async function getQueueMetrics() {
   const val = (idx) => results[idx]?.[1];
 
   const workersRaw = val(10) || {};
-  const workers = Object.values(workersRaw).map((w) => JSON.parse(w));
+  const now = Date.now();
+  const workers = [];
+  const staleWorkerIds = [];
+
+  for (const [fieldKey, rawEntry] of Object.entries(workersRaw)) {
+    const parsed = safeJsonParse(rawEntry);
+    if (!parsed || typeof parsed !== 'object') {
+      staleWorkerIds.push(fieldKey);
+      continue;
+    }
+
+    const lastSeenMs = parseHeartbeatMs(parsed);
+    if (lastSeenMs !== null && now - lastSeenMs > WORKER_STALE_MS) {
+      staleWorkerIds.push(fieldKey);
+      continue;
+    }
+
+    workers.push(parsed);
+  }
+
+  if (staleWorkerIds.length > 0) {
+    await redis.hdel(KEYS.WORKERS_HEARTBEAT, ...staleWorkerIds);
+  }
+
+  workers.sort((a, b) =>
+    String(a.id ?? a.workerId ?? '').localeCompare(
+      String(b.id ?? b.workerId ?? '')
+    )
+  );
+
+  const securityAlerts = (val(9) || []).map(safeJsonParse).filter(Boolean);
 
   return {
     queues: {
@@ -297,7 +360,7 @@ async function getQueueMetrics() {
       retried: Number(val(7) || 0),
       tampered: Number(val(8) || 0),
     },
-    securityAlerts: (val(9) || []).map((a) => JSON.parse(a)),
+    securityAlerts,
     workers,
     timestamp: new Date().toISOString(),
   };
